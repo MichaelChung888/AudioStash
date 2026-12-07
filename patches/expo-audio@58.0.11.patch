@@ -1,0 +1,272 @@
+diff --git a/android/src/main/java/expo/modules/audio/AudioPlaylist.kt b/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
+index bf3f9c5e5535ddf5e98484310642aa73bd6ae86c..2cea08c2449a2ae4f6d6a0c0d22cee9017b1fd5d 100644
+--- a/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
++++ b/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
+@@ -16,6 +16,7 @@ import java.lang.ref.WeakReference
+ 
+ private const val PLAYLIST_STATUS_UPDATE = "playlistStatusUpdate"
+ private const val TRACK_CHANGED = "trackChanged"
++private const val LOCK_SCREEN_ACTION = "lockScreenAction"
+ 
+ @UnstableApi
+ class AudioPlaylist(
+@@ -141,6 +142,10 @@ class AudioPlaylist(
+     previous()
+   }
+ 
++  override fun onLockScreenAction(action: String) {
++    emit(LOCK_SCREEN_ACTION, mapOf("action" to action))
++  }
++
+   fun skipTo(index: Int) {
+     if (index !in 0..<trackCount) {
+       return
+diff --git a/android/src/main/java/expo/modules/audio/AudioRecords.kt b/android/src/main/java/expo/modules/audio/AudioRecords.kt
+index b6b3b73c3d1422a8023e2d943c54d7714c6354b6..953626f55cf4c4323c9f3c90b603687eff53e45d 100644
+--- a/android/src/main/java/expo/modules/audio/AudioRecords.kt
++++ b/android/src/main/java/expo/modules/audio/AudioRecords.kt
+@@ -116,7 +116,12 @@ class AudioLockScreenOptions(
+   @Field val showPreviousTrack: Boolean = false,
+   @Field val isLiveStream: Boolean? = null,
+   @Field val seekForwardIntervalSeconds: Double = 10.0,
+-  @Field val seekBackwardIntervalSeconds: Double = 10.0
++  @Field val seekBackwardIntervalSeconds: Double = 10.0,
++  @Field val showShuffle: Boolean = false,
++  @Field val shuffle: Boolean = false,
++  @Field val showRepeat: Boolean = false,
++  @Field val repeat: String = "none",
++  @Field val showClose: Boolean = false
+ ) : Record
+ 
+ enum class InterruptionMode(val value: String) : Enumerable {
+diff --git a/android/src/main/java/expo/modules/audio/LockScreenPlayable.kt b/android/src/main/java/expo/modules/audio/LockScreenPlayable.kt
+index 7ac4a57d9501e1b5451529e6ecb430de499ce56c..556325d51b7d92e76e7b40bc51ffb95b53f5f4dc 100644
+--- a/android/src/main/java/expo/modules/audio/LockScreenPlayable.kt
++++ b/android/src/main/java/expo/modules/audio/LockScreenPlayable.kt
+@@ -26,6 +26,9 @@ interface LockScreenPlayable : Playable {
+ 
+   fun previousTrack() = Unit
+ 
++  // A shuffle, repeat or close button was pressed. The app owns that state, so it is only reported.
++  fun onLockScreenAction(action: String) = Unit
++
+   fun setActiveForLockScreen(
+     active: Boolean,
+     metadata: Metadata? = null,
+diff --git a/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt b/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
+index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..e05edc3d52d380337ba2e2b3603cf4217f921891 100644
+--- a/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
++++ b/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
+@@ -27,6 +27,7 @@ import expo.modules.audio.AudioLockScreenOptions
+ import expo.modules.audio.LockScreenPlayable
+ import expo.modules.audio.Metadata
+ import expo.modules.audio.PlayRequestingPlayer
++import expo.modules.audio.R
+ import expo.modules.audio.getPlaybackServiceErrorMessage
+ import expo.modules.kotlin.AppContext
+ import kotlinx.coroutines.CoroutineScope
+@@ -354,10 +355,76 @@ class AudioControlsService : MediaSessionService() {
+       )
+     }
+ 
++    mediaButtons.addAll(extraButtons(currentOptions))
++
+     session.setCustomLayout(mediaButtons)
+     session.setMediaButtonPreferences(mediaButtons)
+   }
+ 
++  // Android 13 and later show at most two of these, in this order: the first on the
++  // left of the controls, the second on the right. The close button goes second.
++  private fun extraButtons(options: AudioLockScreenOptions?): List<CommandButton> {
++    if (options == null) return emptyList()
++    val buttons = mutableListOf<CommandButton>()
++    if (options.showShuffle) {
++      buttons.add(
++        CommandButton.Builder(if (options.shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
++          .setDisplayName(if (options.shuffle) "Shuffle on" else "Shuffle off")
++          .setSessionCommand(SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY))
++          .setSlots(CommandButton.SLOT_OVERFLOW)
++          .build()
++      )
++    }
++    if (options.showClose) {
++      buttons.add(
++        CommandButton.Builder(CommandButton.ICON_UNDEFINED)
++          .setCustomIconResId(R.drawable.expo_audio_close)
++          .setDisplayName("Close")
++          .setSessionCommand(SessionCommand(ACTION_CLOSE, Bundle.EMPTY))
++          .setSlots(CommandButton.SLOT_OVERFLOW)
++          .build()
++      )
++    }
++    if (options.showRepeat) {
++      val icon = when (options.repeat) {
++        "all" -> CommandButton.ICON_REPEAT_ALL
++        "single" -> CommandButton.ICON_REPEAT_ONE
++        else -> CommandButton.ICON_REPEAT_OFF
++      }
++      buttons.add(
++        CommandButton.Builder(icon)
++          .setDisplayName("Repeat")
++          .setSessionCommand(SessionCommand(ACTION_CYCLE_REPEAT, Bundle.EMPTY))
++          .setSlots(CommandButton.SLOT_OVERFLOW)
++          .build()
++      )
++    }
++    return buttons
++  }
++
++  fun reportAction(action: String) {
++    currentPlayable?.onLockScreenAction(action)
++  }
++
++  // Pauses and removes the notification. The app is told, so it can clear its queue.
++  fun close() {
++    val playable = currentPlayable ?: return
++    playable.player.pause()
++    playable.onLockScreenAction("close")
++    clearSessionInternal()
++  }
++
++  // Swiping the app away from recent apps stops playback. The app's process keeps running.
++  // Otherwise media3 keeps playing in the background with no screen to come back to.
++  override fun onTaskRemoved(rootIntent: Intent?) {
++    val context = appContext
++    if (context == null) {
++      super.onTaskRemoved(rootIntent)
++      return
++    }
++    context.mainQueue.launch { close() }
++  }
++
+   private fun postOrStartForegroundNotification(startInForeground: Boolean) {
+     if (startInForeground) {
+       postOrStartForegroundNotificationNow(startInForeground = true)
+@@ -525,6 +592,17 @@ class AudioControlsService : MediaSessionService() {
+     metadata: Metadata?,
+     options: AudioLockScreenOptions?
+   ) {
++    // When only the buttons change, such as shuffle turning on, the session is kept.
++    // Otherwise the notification is rebuilt and flickers.
++    if (playable == currentPlayable && mediaSession != null && sameSessionPlayer(currentOptions, options)) {
++      currentOptions = options
++      appContext?.mainQueue?.launch {
++        updateMetadataInternal(playable, metadata)
++        updateSessionCustomLayout(playable.player.isPlaying)
++        postOrStartForegroundNotification(startInForeground = false)
++      }
++      return
++    }
+     if (playable == currentPlayable) {
+       currentMetadata = metadata
+       currentOptions = options
+@@ -557,6 +635,12 @@ class AudioControlsService : MediaSessionService() {
+     }
+   }
+ 
++  // The options that resolveSessionPlayer reads.
++  private fun sameSessionPlayer(a: AudioLockScreenOptions?, b: AudioLockScreenOptions?): Boolean =
++    a?.isLiveStream == b?.isLiveStream &&
++      a?.seekForwardIntervalSeconds == b?.seekForwardIntervalSeconds &&
++      a?.seekBackwardIntervalSeconds == b?.seekBackwardIntervalSeconds
++
+   fun unregisterPlayable() {
+     clearSessionInternal()
+   }
+@@ -693,5 +777,8 @@ class AudioControlsService : MediaSessionService() {
+     const val ACTION_SEEK_BACKWARD = "expo.modules.audio.action.SEEK_BACKWARD"
+     const val ACTION_NEXT_TRACK = "expo.modules.audio.action.NEXT_TRACK"
+     const val ACTION_PREVIOUS_TRACK = "expo.modules.audio.action.PREVIOUS_TRACK"
++    const val ACTION_TOGGLE_SHUFFLE = "expo.modules.audio.action.TOGGLE_SHUFFLE"
++    const val ACTION_CYCLE_REPEAT = "expo.modules.audio.action.CYCLE_REPEAT"
++    const val ACTION_CLOSE = "expo.modules.audio.action.CLOSE"
+   }
+ }
+diff --git a/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt b/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
+index ee83be1fa02e01f15d9040e6f5fedb3c7e1ac34a..13612bd1b9240588c84c483602f8b5bb16968120 100644
+--- a/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
++++ b/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
+@@ -38,6 +38,9 @@ class AudioMediaSessionCallback(
+       val availableSessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+         .add(SessionCommand(AudioControlsService.ACTION_SEEK_BACKWARD, Bundle.EMPTY))
+         .add(SessionCommand(AudioControlsService.ACTION_SEEK_FORWARD, Bundle.EMPTY))
++        .add(SessionCommand(AudioControlsService.ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY))
++        .add(SessionCommand(AudioControlsService.ACTION_CYCLE_REPEAT, Bundle.EMPTY))
++        .add(SessionCommand(AudioControlsService.ACTION_CLOSE, Bundle.EMPTY))
+         .apply {
+           if (service.supportsPreviousTrack()) {
+             add(SessionCommand(AudioControlsService.ACTION_PREVIOUS_TRACK, Bundle.EMPTY))
+@@ -80,6 +83,18 @@ class AudioMediaSessionCallback(
+         service.previousTrack()
+         Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+       }
++      AudioControlsService.ACTION_TOGGLE_SHUFFLE -> {
++        service.reportAction("shuffle")
++        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
++      }
++      AudioControlsService.ACTION_CYCLE_REPEAT -> {
++        service.reportAction("repeat")
++        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
++      }
++      AudioControlsService.ACTION_CLOSE -> {
++        service.close()
++        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
++      }
+       else -> super.onCustomCommand(session, controller, command, args)
+     }
+   }
+diff --git a/android/src/main/res/drawable/expo_audio_close.xml b/android/src/main/res/drawable/expo_audio_close.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0734ba4b3624f2cba2554827ffe7eab0d08df485
+--- /dev/null
++++ b/android/src/main/res/drawable/expo_audio_close.xml
+@@ -0,0 +1,9 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++  <path
++      android:fillColor="@android:color/white"
++      android:pathData="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z" />
++</vector>
+diff --git a/build/AudioConstants.d.ts b/build/AudioConstants.d.ts
+index 7c27156368ed110aa953d85e85823b383c56bcd6..fd9f7c7a6bbdaa25c7bee18a1034efd0f7494978 100644
+--- a/build/AudioConstants.d.ts
++++ b/build/AudioConstants.d.ts
+@@ -1,3 +1,4 @@
++import type { AudioPlaylistLoopMode } from './Audio.types';
+ /**
+  * Options for configuring which playback controls should be displayed on the lock screen.
+  */
+@@ -47,4 +48,15 @@ export type AudioLockScreenOptions = {
+      * @default 10
+      */
+     seekBackwardIntervalSeconds?: number;
++    /**
++     * Android only, added by AudioStash's patch. Show a shuffle button showing `shuffle`.
++     * Pressing it sends a `lockScreenAction` event; the app changes the state.
++     */
++    showShuffle?: boolean;
++    shuffle?: boolean;
++    /** Android only, added by AudioStash's patch. Show a repeat button showing `repeat`. */
++    showRepeat?: boolean;
++    repeat?: AudioPlaylistLoopMode;
++    /** Android only, added by AudioStash's patch. Show a close button that pauses and removes the controls. */
++    showClose?: boolean;
+ };
+diff --git a/build/AudioModule.types.d.ts b/build/AudioModule.types.d.ts
+index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..82aa95e1a931da4eacde2276f100c25336a9c55e 100644
+--- a/build/AudioModule.types.d.ts
++++ b/build/AudioModule.types.d.ts
+@@ -319,6 +319,10 @@ export type AudioPlaylistEvents = {
+         previousIndex: number;
+         currentIndex: number;
+     }): void;
++    /** Added by AudioStash's patch. A shuffle, repeat or close button on the media controls was pressed. */
++    lockScreenAction(data: {
++        action: 'shuffle' | 'repeat' | 'close';
++    }): void;
+ };
+ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
+     /**

@@ -35,3 +35,10 @@ minimumReleaseAgeExclude:
   - '@aws-sdk/token-providers@3.1165.0'
   - '@aws-sdk/types@3.975.1'
   - '@aws-sdk/xml-builder@3.972.43'
+
+# Changes to a dependency's own files, applied on every install. The expo-audio patch adds
+# shuffle, repeat and close buttons to the media notification, and stops playback when the
+# app is swiped away. It fits only this exact version: after upgrading expo-audio, redo it
+# with `pnpm patch expo-audio@<version>`, or install fails.
+patchedDependencies:
+  expo-audio@58.0.11: patches/expo-audio@58.0.11.patch

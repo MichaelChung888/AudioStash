@@ -1,5 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
+import type { WithAndroidWidgetsParams } from 'react-native-android-widget';
 import { withReleaseSigning } from './plugins/release-signing.ts';
+import { WIDGET_NAME } from './src/widget/state.ts';
 
 const BACKGROUND = '#0B0C0E';
 
@@ -43,6 +45,23 @@ const config: ExpoConfig = {
     // Opens the browser tab for Google, Apple, GitHub and Facebook sign-in.
     'expo-web-browser',
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 96, backgroundColor: BACKGROUND }],
+    [
+      'react-native-android-widget',
+      {
+        widgets: [
+          {
+            name: WIDGET_NAME,
+            label: 'Now playing',
+            description: 'The song playing now. Resize it for a bar, a card or a square',
+            minWidth: '110dp',
+            minHeight: '40dp',
+            targetCellWidth: 4,
+            targetCellHeight: 1,
+            resizeMode: 'horizontal|vertical',
+          },
+        ],
+      } satisfies WithAndroidWidgetsParams,
+    ],
   ],
 };
 

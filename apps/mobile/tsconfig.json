@@ -11,5 +11,5 @@
     "erasableSyntaxOnly": true,
     "types": []
   },
-  "include": ["src", "plugins", "app.config.ts", "vitest.config.ts"]
+  "include": ["index.ts", "src", "plugins", "app.config.ts", "vitest.config.ts"]
 }

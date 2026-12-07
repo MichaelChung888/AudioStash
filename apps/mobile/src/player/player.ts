@@ -29,6 +29,8 @@ export interface PlayerSnapshot {
   current: LibrarySong | null;
   shuffle: boolean;
   repeat: RepeatMode;
+  // Changes only on play and pause. Screens showing a moving position use usePlaybackStatus.
+  playing: boolean;
   // The id of the catalog track whose preview is playing.
   previewId: string | null;
   previewLoading: boolean;
@@ -38,7 +40,17 @@ let playlist: AudioPlaylist | null = null;
 let previewPlayer: AudioPlayer | null = null;
 let songs: LibrarySong[] = [];
 let order: number[] = [];
-let snapshot: PlayerSnapshot = { source: null, queue: [], position: 0, current: null, shuffle: false, repeat: 'none', previewId: null, previewLoading: false };
+let snapshot: PlayerSnapshot = {
+  source: null,
+  queue: [],
+  position: 0,
+  current: null,
+  shuffle: false,
+  repeat: 'none',
+  playing: false,
+  previewId: null,
+  previewLoading: false,
+};
 const listeners = new Set<() => void>();
 let playCounted = false;
 
@@ -56,8 +68,14 @@ export function getPlaylist(): AudioPlaylist {
   const created = createAudioPlaylist({ updateInterval: 500, loop: 'none' });
   created.addListener('trackChanged', () => onTrackChanged(created.currentIndex));
   created.addListener('playlistStatusUpdate', countPlay);
-  created.addListener('playlistStatusUpdate', () => {
-    if (created.playing) stopPreview();
+  created.addListener('playlistStatusUpdate', (status) => {
+    if (status.playing) stopPreview();
+    if (status.playing !== snapshot.playing) update({ playing: status.playing });
+  });
+  created.addListener('lockScreenAction', ({ action }) => {
+    if (action === 'shuffle') setShuffle(!snapshot.shuffle);
+    else if (action === 'repeat') cycleRepeat();
+    else stopPlayback();
   });
   setAudioMode();
   playlist = created;
@@ -137,8 +155,7 @@ export function playSongs(list: readonly LibrarySong[], start: number, source: P
   player.play();
   update({ source, position: queue.position });
   onTrackChanged(queue.position);
-  const current = snapshot.current;
-  if (current) player.setActiveForLockScreen(true, toMetadata(current), { showNextTrack: true, showPreviousTrack: true });
+  showLockScreenControls();
 }
 
 export function togglePlay(): void {
@@ -172,6 +189,7 @@ export function cycleRepeat(): void {
   const repeat = nextRepeatMode(snapshot.repeat);
   getPlaylist().loop = repeat;
   update({ repeat });
+  showLockScreenControls();
 }
 
 // Rebuilds the play order around the current song, which keeps playing.
@@ -193,6 +211,7 @@ export function setShuffle(shuffle: boolean): void {
 
   order = nextOrder;
   update({ shuffle, position: at });
+  showLockScreenControls();
 }
 
 export function stopPlayback(): void {
@@ -235,6 +254,20 @@ function onTrackChanged(position: number): void {
   // Loud songs are turned down to the same loudness as the rest. See core/loudness.ts.
   playlist.volume = gainToVolume(song.loudness?.gainDb ?? 0);
   playlist.updateLockScreenMetadata(toMetadata(song));
+}
+
+function showLockScreenControls(): void {
+  const current = snapshot.current;
+  if (!playlist || !current) return;
+  playlist.setActiveForLockScreen(true, toMetadata(current), {
+    showNextTrack: true,
+    showPreviousTrack: true,
+    showShuffle: true,
+    shuffle: snapshot.shuffle,
+    showRepeat: true,
+    repeat: snapshot.repeat,
+    showClose: true,
+  });
 }
 
 function countPlay(status: AudioPlaylistStatus): void {
