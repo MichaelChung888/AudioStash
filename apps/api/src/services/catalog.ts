@@ -30,6 +30,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 // Deezer allows 50 requests per 5 seconds. Five at a time stays well inside that.
 const DEEZER_CONCURRENCY = 5;
+// The artist page shows the first 10 and expands to the rest, like the home charts.
+const ARTIST_TOP_TRACKS = 50;
 
 // Charts, search and recommendations from free public APIs. Responses are cached
 // in memory, because the upstream data changes slowly and the APIs are rate limited.
@@ -104,7 +106,7 @@ export function createCatalogService({ db, deezer, apple, youtube }: Deps) {
           async () => {
             const artist = await deezer.artist(deezerId);
             if (!artist) return null;
-            const [topTracks, related] = await Promise.all([deezer.artistTopTracks(deezerId, 10), deezer.relatedArtists(deezerId, 12)]);
+            const [topTracks, related] = await Promise.all([deezer.artistTopTracks(deezerId, ARTIST_TOP_TRACKS), deezer.relatedArtists(deezerId, 12)]);
             return {
               artist: { ...fromDeezerArtist(artist), fans: artist.nb_fan ?? null },
               topTracks: topTracks.map(fromDeezer),

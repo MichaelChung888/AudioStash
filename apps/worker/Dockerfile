@@ -9,8 +9,10 @@ RUN corepack enable
 WORKDIR /app
 
 FROM node AS build
-# pnpm fetch needs only the lockfile, so this layer is rebuilt only when dependencies change.
+# pnpm fetch needs only the lockfile and the patches pnpm-workspace.yaml names, so this
+# layer is rebuilt only when dependencies change.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches ./patches
 RUN pnpm fetch --prod
 COPY . .
 RUN pnpm install --offline --frozen-lockfile --prod --filter '@audiostash/worker...'

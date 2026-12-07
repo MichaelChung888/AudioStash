@@ -1,15 +1,18 @@
 import type { ArtistResponse } from '@audiostash/contracts';
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useArtist } from '../../../api/queries.ts';
 import { formatCount } from '../../../lib/format.ts';
 import { ArtistCard, DownloadAllButton, Shelf, TrackRow } from '../../../ui/catalog.tsx';
 import { CatalogPage } from '../../../ui/catalog-page.tsx';
-import { Cover, SectionTitle } from '../../../ui/components.tsx';
+import { Cover, SectionTitle, Touchable } from '../../../ui/components.tsx';
 import { Repeat, TrackRowPlaceholder } from '../../../ui/placeholders.tsx';
-import { colors, text } from '../../../ui/theme.ts';
+import { colors, fonts, text } from '../../../ui/theme.ts';
 
 const PICTURE = 168;
+// Popular songs shown before See all, as in the home charts.
+const PREVIEW = 10;
 
 export default function ArtistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,6 +26,8 @@ export default function ArtistScreen() {
 
 function ArtistPage({ page }: { page: ArtistResponse }) {
   const { artist, topTracks, related } = page;
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? topTracks : topTracks.slice(0, PREVIEW);
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.identity}>
@@ -36,9 +41,17 @@ function ArtistPage({ page }: { page: ArtistResponse }) {
       {topTracks.length > 0 ? (
         <>
           <SectionTitle title="Popular">
-            <DownloadAllButton tracks={topTracks} />
+            <View style={styles.titleActions}>
+              {topTracks.length > PREVIEW ? (
+                <Touchable accessibilityRole="button" onPress={() => setShowAll(!showAll)} hitSlop={8}>
+                  <Text style={styles.seeAll}>{showAll ? 'Show less' : 'See all'}</Text>
+                </Touchable>
+              ) : null}
+              {/* Downloads the songs on screen, so See all decides between the first 10 and all of them. */}
+              <DownloadAllButton tracks={shown} />
+            </View>
           </SectionTitle>
-          {topTracks.map((track, i) => (
+          {shown.map((track, i) => (
             <TrackRow key={track.id} track={track} rank={i + 1} showAlbum />
           ))}
         </>
@@ -73,4 +86,6 @@ const styles = StyleSheet.create({
   picturePlaceholder: { width: PICTURE, height: PICTURE, borderRadius: PICTURE / 2, backgroundColor: colors.raised },
   name: { marginTop: 10, textAlign: 'center' },
   section: { marginTop: 16 },
+  titleActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  seeAll: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textMuted },
 });
