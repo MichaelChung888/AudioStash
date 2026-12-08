@@ -74,6 +74,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       # The server deploys this branch. Moved before the worker image is published, so
       # that a cancelled run leaves the worker behind the API, never ahead of it.
       # Fails rather than force-moving the branch if main's history was rewritten.
