@@ -12,6 +12,7 @@ import { usePlaybackStatus, usePlayer } from '../../player/hooks.ts';
 import { type PlaySource, playSongs, setShuffle, togglePlay } from '../../player/player.ts';
 import { Button, Cover, CoverGrid, type CoverTile, IconButton, Message, Screen, Touchable } from '../../ui/components.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { Marquee } from '../../ui/marquee.tsx';
 import { MenuButton } from '../../ui/menu.tsx';
 import { MiniPlayer } from '../../ui/mini-player.tsx';
 import { NamePrompt } from '../../ui/name-prompt.tsx';
@@ -317,9 +318,7 @@ function SongRow({ row, number, current, playlist, reordering, isFirst, isLast, 
         <View style={styles.number}>{current ? <PlayingBars /> : <Text style={text.numeric}>{number}</Text>}</View>
         <Cover uri={song.coverUri} color={song.coverColor} size={40} radius={5} />
         <View style={styles.rowText}>
-          <Text numberOfLines={1} style={[text.title, current ? { color: colors.accent } : null]}>
-            {song.title}
-          </Text>
+          <Marquee text={song.title} active={current} style={[text.title, current ? { color: colors.accent } : null]} />
           <Text numberOfLines={1} style={text.secondary}>
             {saved ? song.artist : `${song.artist} · Not on this phone yet`}
           </Text>

@@ -4,6 +4,7 @@ import type { LibrarySong } from '../db/library.ts';
 import { usePlaybackStatus, usePlayer } from '../player/hooks.ts';
 import { next, togglePlay } from '../player/player.ts';
 import { Cover, IconButton, Touchable } from './components.tsx';
+import { Marquee } from './marquee.tsx';
 import { colors, fonts, text } from './theme.ts';
 
 // The bar for the song playing now, shown above the tabs and at the bottom of playlists.
@@ -27,9 +28,7 @@ function MiniPlayerBar({ song }: { song: LibrarySong }) {
     >
       <Cover uri={song.coverUri} color={song.coverColor} size={40} radius={5} />
       <View style={styles.miniText}>
-        <Text numberOfLines={1} style={styles.miniTitle}>
-          {song.title}
-        </Text>
+        <Marquee key={song.id} text={song.title} active={status.playing} style={styles.miniTitle} background={colors.raised} />
         <Text numberOfLines={1} style={text.small}>
           {song.artist}
         </Text>

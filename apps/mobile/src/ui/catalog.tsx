@@ -11,6 +11,7 @@ import { type PreviewState, usePreviewState, usePreviewStatus } from '../player/
 import { togglePreview } from '../player/player.ts';
 import { Button, Cover, DownloadButton, InLibraryMark, ProgressBar, Touchable } from './components.tsx';
 import { Icon } from './Icon.tsx';
+import { Marquee } from './marquee.tsx';
 import { colors, fonts, TOUCH, text } from './theme.ts';
 
 // Rows and cards for songs and artists from charts and search, which may not be in the library yet.
@@ -37,9 +38,7 @@ export function TrackRow({ track, rank, showAlbum = false, showDuration = false 
       <PreviewCover uri={track.coverUrl} size={48} radius={6} preview={preview} />
       <View style={styles.rowText}>
         <View style={styles.titleLine}>
-          <Text numberOfLines={1} style={[text.title, styles.shrink]}>
-            {track.title}
-          </Text>
+          <Marquee text={track.title} active={preview !== null} style={text.title} />
           {track.explicit ? <ExplicitMark /> : null}
         </View>
         <Text numberOfLines={1} style={text.secondary}>
@@ -87,9 +86,7 @@ export function TrackCard({ track }: { track: CatalogTrack }) {
           )}
         </View>
       </View>
-      <Text numberOfLines={1} style={styles.cardTitle}>
-        {track.title}
-      </Text>
+      <Marquee text={track.title} active={preview !== null} style={styles.cardTitle} />
       <Text numberOfLines={1} style={text.small}>
         {track.artist}
       </Text>
@@ -248,7 +245,6 @@ const styles = StyleSheet.create({
   rank: { width: 24, textAlign: 'center', fontFamily: fonts.headingSemibold, fontSize: 16, color: colors.textFaint },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  shrink: { flexShrink: 1 },
   explicit: { width: 16, height: 16, borderRadius: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
   explicitText: { fontFamily: fonts.bold, fontSize: 10, color: colors.textSecondary },
   card: { width: 136, gap: 4 },
