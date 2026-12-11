@@ -1,4 +1,4 @@
-import type { CatalogArtist } from '@audiostash/contracts';
+import type { CatalogArtist, CatalogTrack } from '@audiostash/contracts';
 import { parseSourceUrl } from '@audiostash/core';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
@@ -7,10 +7,11 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client.ts';
 import { useSearchArtists, useSearchSongs, useSearchYoutube } from '../../api/queries.ts';
 import { openAddSheet } from '../../downloads/add-request.ts';
-import { ArtistCard, Shelf, TrackRow, VideoRow } from '../../ui/catalog.tsx';
+import { ArtistCard, Shelf, TrackRow, TrackSelectionHeader, TrackSelectionToolbar, useTrackSelection, VideoRow } from '../../ui/catalog.tsx';
 import { Field, Message, Screen, SectionTitle, Touchable } from '../../ui/components.tsx';
 import { Icon, type IconName } from '../../ui/Icon.tsx';
 import { ArtistCardPlaceholder, Pulse, Repeat, ShelfPlaceholder, TrackRowPlaceholder, VideoRowPlaceholder } from '../../ui/placeholders.tsx';
+import { DimWhileSelecting, type Selection, TOOLBAR_SPACE } from '../../ui/selection.tsx';
 import { colors, fonts, text } from '../../ui/theme.ts';
 
 type Tab = 'songs' | 'youtube';
@@ -23,6 +24,8 @@ export default function SearchScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const q = useDebounced(input.trim(), 350);
   const link = parseSourceUrl(input.trim());
+  const songs = useSearchSongs(q, input.trim() !== '' && !link && tab === 'songs');
+  const selection = useTrackSelection(songs.data ?? []);
 
   async function pasteLink() {
     setNotice(null);
@@ -40,10 +43,13 @@ export default function SearchScreen() {
 
   return (
     <Screen>
-      <Text accessibilityRole="header" style={[text.screenTitle, styles.title]}>
-        Search
-      </Text>
-      <View style={styles.field}>
+      <View>
+        <Text accessibilityRole="header" style={[text.screenTitle, styles.title]}>
+          Search
+        </Text>
+        <TrackSelectionHeader selection={selection} />
+      </View>
+      <DimWhileSelecting selecting={selection.active} style={styles.field}>
         <Field
           value={input}
           onChangeText={setInput}
@@ -53,7 +59,7 @@ export default function SearchScreen() {
           autoCorrect={false}
           onSubmitEditing={() => (link ? openAddSheet({ kind: 'link', link }) : undefined)}
         />
-      </View>
+      </DimWhileSelecting>
 
       {input.trim() === '' ? (
         <View style={styles.start}>
@@ -79,32 +85,43 @@ export default function SearchScreen() {
         </Touchable>
       ) : (
         <>
-          <View style={styles.segments} role="tablist">
-            <Segment label="Songs" selected={tab === 'songs'} onPress={() => setTab('songs')} />
-            <Segment label="YouTube" selected={tab === 'youtube'} onPress={() => setTab('youtube')} />
-          </View>
-          {tab === 'songs' ? <SongResults q={q} /> : <VideoResults q={q} />}
+          <DimWhileSelecting selecting={selection.active}>
+            <View role="tablist" style={styles.segments}>
+              <Segment label="Songs" selected={tab === 'songs'} onPress={() => setTab('songs')} />
+              <Segment label="YouTube" selected={tab === 'youtube'} onPress={() => setTab('youtube')} />
+            </View>
+          </DimWhileSelecting>
+          {tab === 'songs' ? <SongResults q={q} results={songs} selection={selection} /> : <VideoResults q={q} />}
         </>
       )}
     </Screen>
   );
 }
 
-function SongResults({ q }: { q: string }) {
-  const results = useSearchSongs(q, true);
+interface SongResultsProps {
+  q: string;
+  results: ReturnType<typeof useSearchSongs>;
+  selection: Selection<CatalogTrack>;
+}
+
+function SongResults({ q, results, selection }: SongResultsProps) {
   const artists = useSearchArtists(q);
   if (q === '' || results.isPending || artists.isPending) return <SongResultsPlaceholder />;
   if (results.isError) return <Message title="Search failed" detail={errorMessage(results.error)} />;
   if (results.data.length === 0) return <Message title="No songs found" detail="Try the YouTube tab, or paste a link." />;
   return (
-    <FlatList
-      data={results.data}
-      keyExtractor={(track) => track.id}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      ListHeaderComponent={artists.data?.length ? <ArtistResults artists={artists.data} /> : undefined}
-      renderItem={({ item }) => <TrackRow track={item} showAlbum showDuration />}
-    />
+    <View style={styles.results}>
+      <FlatList
+        data={results.data}
+        keyExtractor={(track) => track.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={selection.active ? { paddingBottom: TOOLBAR_SPACE } : null}
+        ListHeaderComponent={artists.data?.length ? <ArtistResults artists={artists.data} /> : undefined}
+        renderItem={({ item }) => <TrackRow track={item} showAlbum showDuration selection={selection} />}
+      />
+      <TrackSelectionToolbar selection={selection} />
+    </View>
   );
 }
 
@@ -202,4 +219,5 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   segmentSelected: { backgroundColor: colors.raised },
   segmentText: { fontFamily: fonts.semibold, fontSize: 14 },
+  results: { flex: 1 },
 });

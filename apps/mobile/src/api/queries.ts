@@ -63,6 +63,11 @@ export const useDownloading = (trackId: string): boolean =>
     queryFn: () => api.downloads('open'),
     select: (open) => open.some((download) => download.id === requestedDownload(trackId)),
   }).data ?? false;
+// useDownloading for a whole list at once.
+export function useIsDownloading(): (trackId: string) => boolean {
+  const open = useDownloads('open').data;
+  return (trackId) => open?.some((download) => download.id === requestedDownload(trackId)) ?? false;
+}
 export const useDownload = (id: string, enabled = true) => useQuery({ queryKey: keys.download(id), queryFn: () => api.download(id), enabled });
 
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: api.sessions });

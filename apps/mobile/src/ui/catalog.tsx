@@ -3,15 +3,27 @@ import { formatDuration } from '@audiostash/core';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
-import { ActivityIndicator, FlatList, type StyleProp, StyleSheet, Text, ToastAndroid, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, type StyleProp, StyleSheet, Text, ToastAndroid, View, type ViewStyle } from 'react-native';
 import { errorMessage } from '../api/client.ts';
-import { useDownloading } from '../api/queries.ts';
+import { useDownloading, useIsDownloading } from '../api/queries.ts';
 import { openAddSheet } from '../downloads/add-request.ts';
+import { plural } from '../lib/format.ts';
 import { type PreviewState, usePreviewState, usePreviewStatus } from '../player/hooks.ts';
 import { togglePreview } from '../player/player.ts';
 import { Button, Cover, DownloadButton, InLibraryMark, ProgressBar, Touchable } from './components.tsx';
 import { Icon } from './Icon.tsx';
 import { Marquee } from './marquee.tsx';
+import {
+  GrowingLead,
+  SelectBox,
+  type Selection,
+  SelectionHeader,
+  SelectionToolbar,
+  SelectLead,
+  TickTint,
+  useSelectingProgress,
+  useSelection,
+} from './selection.tsx';
 import { colors, fonts, TOUCH, text } from './theme.ts';
 
 // Rows and cards for songs and artists from charts and search, which may not be in the library yet.
@@ -25,39 +37,113 @@ interface TrackRowProps {
   rank?: number;
   showAlbum?: boolean;
   showDuration?: boolean;
+  selection?: Selection<CatalogTrack>;
 }
 
 // A full-width song row, for the Top 50 chart on Home and song results in Search.
-export function TrackRow({ track, rank, showAlbum = false, showDuration = false }: TrackRowProps) {
+export function TrackRow({ track, rank, showAlbum = false, showDuration = false, selection }: TrackRowProps) {
   const subtitle = showAlbum && track.album ? `${track.artist} · ${track.album}` : track.artist;
   const preview = usePreviewState(track.id);
   const downloading = useDownloading(track.id);
+  const selecting = selection?.active ?? false;
+  const selectable = selection?.canSelect(track) ?? false;
+  const ticked = selecting && selectable && (selection?.isSelected(track) ?? false);
+  const progress = useSelectingProgress(selecting);
+  const lead = selectable ? (
+    <SelectBox selected={ticked} />
+  ) : downloading ? (
+    <ActivityIndicator size="small" color={colors.textFaint} />
+  ) : (
+    <Icon name="inLibrary" size={24} color={colors.radioIdle} />
+  );
   return (
-    <PreviewArea track={track} preview={preview} style={styles.row}>
-      {rank !== undefined ? <Text style={styles.rank}>{rank}</Text> : null}
-      <PreviewCover uri={track.coverUrl} size={48} radius={6} preview={preview} />
-      <View style={styles.rowText}>
-        <View style={styles.titleLine}>
-          <Marquee text={track.title} active={preview !== null} style={text.title} />
-          {track.explicit ? <ExplicitMark /> : null}
+    <PreviewArea track={track} preview={preview} selection={selection} style={styles.row}>
+      {selection ? <TickTint ticked={ticked} /> : null}
+      {rank !== undefined ? (
+        <SelectLead progress={progress} idle={<Text style={styles.rank}>{rank}</Text>} selecting={lead} style={styles.lead} />
+      ) : selection ? (
+        <GrowingLead selecting={selecting} width={LEAD} gap={GAP}>
+          {lead}
+        </GrowingLead>
+      ) : null}
+      <Animated.View style={[styles.rowSong, { opacity: selectable ? 1 : progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.4] }) }]}>
+        <PreviewCover uri={track.coverUrl} size={48} radius={6} preview={preview} />
+        <View style={styles.rowText}>
+          <View style={styles.titleLine}>
+            <Marquee text={track.title} active={preview !== null} style={text.title} />
+            {track.explicit ? <ExplicitMark /> : null}
+          </View>
+          <Text numberOfLines={1} style={text.secondary}>
+            {subtitle}
+          </Text>
         </View>
-        <Text numberOfLines={1} style={text.secondary}>
-          {subtitle}
-        </Text>
-      </View>
+      </Animated.View>
       {showDuration && track.durationSec ? <Text style={text.numeric}>{formatDuration(track.durationSec * 1000)}</Text> : null}
-      {track.inLibrary ? (
-        <InLibraryMark />
-      ) : downloading ? (
-        <DownloadingButton title={track.title} size={TOUCH} />
-      ) : (
-        <DownloadButton label={`Download ${track.title}`} onPress={() => downloadTrack(track)} />
-      )}
+      {/* While selecting, the buttons fade but keep their room, so the titles do not move. The tick of
+          a song you have stays faintly, to show which ticked songs a download leaves out. */}
+      <Animated.View
+        style={{
+          pointerEvents: selecting ? 'none' : 'auto',
+          opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, track.inLibrary ? 0.35 : 0] }),
+        }}
+      >
+        {track.inLibrary ? (
+          <InLibraryMark />
+        ) : downloading ? (
+          <DownloadingButton title={track.title} size={TOUCH} />
+        ) : (
+          <DownloadButton label={`Download ${track.title}`} onPress={() => downloadTrack(track)} />
+        )}
+      </Animated.View>
     </PreviewArea>
   );
 }
 
-// A square song tile, for the sideways shelves on Home: Trending and "Because you like".
+// Selecting chart and search songs. Songs that are downloading cannot be picked, and nor can
+// songs you have when the server is too old to say which library song they are.
+export function useTrackSelection(tracks: readonly CatalogTrack[]): Selection<CatalogTrack> {
+  const isDownloading = useIsDownloading();
+  return useSelection(tracks, trackKey, (track) => !isDownloading(track.id) && (!track.inLibrary || track.songId !== null));
+}
+
+function trackKey(track: CatalogTrack): string {
+  return track.id;
+}
+
+export function TrackSelectionHeader({ selection }: { selection: Selection<CatalogTrack> }) {
+  const durationMs = selection.selected.reduce((sum, track) => sum + (track.durationSec ?? 0) * 1000, 0);
+  return <SelectionHeader selection={selection} durationMs={durationMs} />;
+}
+
+// Songs you don't have go to the download sheet, which can also save them to a playlist.
+// Songs you have can go straight into a playlist. Both buttons are always there, so the
+// toolbar keeps its shape as songs are ticked; one with nothing to act on is dimmed.
+export function TrackSelectionToolbar({ selection }: { selection: Selection<CatalogTrack> }) {
+  const { selected } = selection;
+  const toDownload = selected.filter((track) => !track.inLibrary);
+  const songIds = selected.flatMap((track) => (track.songId ? [track.songId] : []));
+  return (
+    <SelectionToolbar
+      visible={selection.active}
+      main={{
+        label: toDownload.length > 0 ? `Download ${plural(toDownload.length, 'song')}` : 'Download',
+        icon: 'download',
+        onPress: () => selection.openSheet(() => openAddSheet({ kind: 'tracks', tracks: toDownload })),
+        unavailable: toDownload.length > 0 ? undefined : 'You have all of these already',
+      }}
+      extras={[
+        {
+          label: songIds.length > 0 ? `Add ${plural(songIds.length, 'song')} you have to a playlist` : 'Add to playlist',
+          icon: 'plusCircle',
+          badge: songIds.length,
+          onPress: () => selection.openSheet(() => router.push(`/choose-playlist?songIds=${songIds.join(',')}`)),
+          unavailable: songIds.length > 0 ? undefined : 'Only songs you have can go in a playlist. Download them first.',
+        },
+      ]}
+    />
+  );
+}
+
 export function TrackCard({ track }: { track: CatalogTrack }) {
   const preview = usePreviewState(track.id);
   const downloading = useDownloading(track.id);
@@ -141,16 +227,51 @@ export function DownloadAllButton({ tracks }: { tracks: readonly CatalogTrack[] 
   );
 }
 
-// Tapping a song plays its 30-second preview. Songs without one cannot be tapped.
-// The download button inside handles its own taps.
-function PreviewArea({ track, preview, style, children }: { track: CatalogTrack; preview: PreviewState; style: StyleProp<ViewStyle>; children: ReactNode }) {
+interface PreviewAreaProps {
+  track: CatalogTrack;
+  preview: PreviewState;
+  selection?: Selection<CatalogTrack>;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}
+
+// Tapping a song plays its 30-second preview, and a long-press starts selecting. While
+// selecting, a tap ticks it. The download button inside handles its own taps.
+function PreviewArea({ track, preview, selection, style, children }: PreviewAreaProps) {
   const { previewDeezerId } = track;
-  if (previewDeezerId === null) return <View style={style}>{children}</View>;
+  const selectable = selection?.canSelect(track) ?? false;
+
+  if (selection?.active) {
+    const ticked = selectable && selection.isSelected(track);
+    const toggle = selectable ? () => selection.toggle(track) : undefined;
+    return (
+      // A long-press must stay set here. The long-press that starts selecting ends on this same
+      // Pressable, and Pressable runs onPress on release when onLongPress is missing, which unticks the song.
+      <Touchable
+        role="checkbox"
+        accessibilityState={{ checked: ticked, disabled: !selectable }}
+        accessibilityLabel={track.title}
+        onPress={toggle}
+        onLongPress={toggle}
+        style={style}
+      >
+        {children}
+      </Touchable>
+    );
+  }
+
+  const onLongPress = selection && selectable ? () => selection.start(track) : undefined;
+  if (previewDeezerId === null && !onLongPress) return <View style={style}>{children}</View>;
   return (
     <Touchable
       accessibilityRole="button"
-      accessibilityLabel={preview ? `Stop the preview of ${track.title}` : `Play a preview of ${track.title}`}
-      onPress={() => togglePreview(track.id, previewDeezerId).catch((error: unknown) => ToastAndroid.show(errorMessage(error), ToastAndroid.SHORT))}
+      accessibilityLabel={previewDeezerId === null ? track.title : preview ? `Stop the preview of ${track.title}` : `Play a preview of ${track.title}`}
+      onPress={
+        previewDeezerId === null
+          ? undefined
+          : () => togglePreview(track.id, previewDeezerId).catch((error: unknown) => ToastAndroid.show(errorMessage(error), ToastAndroid.SHORT))
+      }
+      onLongPress={onLongPress}
       style={style}
     >
       {children}
@@ -240,9 +361,14 @@ function ExplicitMark() {
   );
 }
 
+const LEAD = 24;
+const GAP = 12;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, paddingLeft: 20, paddingRight: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: GAP, height: 60, paddingLeft: 20, paddingRight: 8 },
   rank: { width: 24, textAlign: 'center', fontFamily: fonts.headingSemibold, fontSize: 16, color: colors.textFaint },
+  lead: { width: LEAD, height: LEAD },
+  rowSong: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   explicit: { width: 16, height: 16, borderRadius: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },

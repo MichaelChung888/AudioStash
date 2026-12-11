@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './common.ts';
 import { trackHintSchema } from './downloads.ts';
 
 export const genreSchema = z.object({
@@ -18,6 +19,8 @@ export const catalogTrackSchema = z.object({
   previewDeezerId: z.number().int().positive().nullable(),
   explicit: z.boolean(),
   inLibrary: z.boolean(),
+  // The library song it matches, so it can be added to a playlist. The default covers servers from before this field.
+  songId: idSchema.nullable().default(null),
   // Pass this straight to POST /v1/downloads as a catalog source.
   hint: trackHintSchema,
 });

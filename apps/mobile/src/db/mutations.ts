@@ -13,10 +13,23 @@ import * as rows from './rows.ts';
 type PayloadOf<T extends MutationType> = Extract<Mutation, { type: T }>['payload'];
 
 async function commit<T extends MutationType>(type: T, payload: PayloadOf<T>, applyLocally: (tx: SQLiteDatabase) => Promise<void>): Promise<void> {
-  const mutation = { id: randomUUID(), type, payload, createdAt: new Date().toISOString() };
+  await commitEach(type, [payload], (tx) => applyLocally(tx));
+}
+
+// Several edits of one kind in one transaction, for songs picked with multi-select.
+async function commitEach<T extends MutationType>(
+  type: T,
+  payloads: readonly PayloadOf<T>[],
+  applyLocally: (tx: SQLiteDatabase, payload: PayloadOf<T>) => Promise<void>,
+): Promise<void> {
+  if (payloads.length === 0) return;
+  const createdAt = new Date().toISOString();
   await db().withExclusiveTransactionAsync(async (tx) => {
-    await applyLocally(tx);
-    await tx.runAsync('INSERT INTO outbox (mutation) VALUES (?)', JSON.stringify(mutation));
+    for (const payload of payloads) {
+      await applyLocally(tx, payload);
+      const mutation = { id: randomUUID(), type, payload, createdAt };
+      await tx.runAsync('INSERT INTO outbox (mutation) VALUES (?)', JSON.stringify(mutation));
+    }
   });
   notifyLibraryChanged();
   void requestSync();
@@ -73,12 +86,20 @@ export async function moveEntry(entryId: string, position: string): Promise<void
   );
 }
 
-export async function removeEntry(entryId: string): Promise<void> {
-  await commit('playlist.removeEntry', { entryId }, (tx) => rows.deleteEntry(tx, entryId));
+export async function removeEntries(entryIds: readonly string[]): Promise<void> {
+  await commitEach(
+    'playlist.removeEntry',
+    entryIds.map((entryId) => ({ entryId })),
+    (tx, { entryId }) => rows.deleteEntry(tx, entryId),
+  );
 }
 
-export async function deleteSong(songId: string): Promise<void> {
-  await commit('song.delete', { songId }, (tx) => rows.deleteSong(tx, songId));
+export async function deleteSongs(songIds: readonly string[]): Promise<void> {
+  await commitEach(
+    'song.delete',
+    songIds.map((songId) => ({ songId })),
+    (tx, { songId }) => rows.deleteSong(tx, songId),
+  );
 }
 
 export async function recordPlay(songId: string): Promise<void> {

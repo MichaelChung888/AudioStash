@@ -1,15 +1,16 @@
 import type { CatalogTrack, Genre } from '@audiostash/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { memo, type ReactNode, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client.ts';
 import { keys, useCharts, useForYou, useGenres, useStatus, useTopArtists, useTrending } from '../../api/queries.ts';
 import { config } from '../../config.ts';
-import { ArtistCard, Shelf, TrackCard, TrackRow } from '../../ui/catalog.tsx';
+import { ArtistCard, Shelf, TrackCard, TrackRow, TrackSelectionHeader, TrackSelectionToolbar, useTrackSelection } from '../../ui/catalog.tsx';
 import { Button, Chip, Screen, SectionTitle, StatusDot, Touchable } from '../../ui/components.tsx';
 import { Icon, Logo } from '../../ui/Icon.tsx';
 import { ArtistCardPlaceholder, Pulse, Repeat, ShelfPlaceholder, TrackCardPlaceholder, TrackRowPlaceholder } from '../../ui/placeholders.tsx';
+import { type Selection, TOOLBAR_SPACE } from '../../ui/selection.tsx';
 import { colors, fonts, text } from '../../ui/theme.ts';
 
 const ALL_GENRES: Genre = { id: 0, name: 'All' };
@@ -18,6 +19,12 @@ const CHART_PREVIEW = 10;
 export default function HomeScreen() {
   const client = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const [genre, setGenre] = useState<Genre>(ALL_GENRES);
+  const [showAll, setShowAll] = useState(false);
+  const charts = useCharts(genre.id);
+  const tracks = charts.data ?? [];
+  const shown = showAll ? tracks : tracks.slice(0, CHART_PREVIEW);
+  const selection = useTrackSelection(shown);
 
   async function refresh() {
     setRefreshing(true);
@@ -27,24 +34,39 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <HomeHeader />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refresh}
-            tintColor={colors.accent}
-            colors={[colors.accent]}
-            progressBackgroundColor={colors.raised}
+      <View>
+        <HomeHeader />
+        <TrackSelectionHeader selection={selection} />
+      </View>
+      <View style={styles.body}>
+        <ScrollView
+          contentContainerStyle={[styles.content, selection.active ? { paddingBottom: TOOLBAR_SPACE } : null]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.accent}
+              colors={[colors.accent]}
+              progressBackgroundColor={colors.raised}
+            />
+          }
+        >
+          <Charts
+            genre={genre}
+            onGenre={(picked) => {
+              setGenre(picked);
+              setShowAll(false);
+            }}
+            showAll={showAll}
+            onShowAll={setShowAll}
+            charts={charts}
+            shown={shown}
+            selection={selection}
           />
-        }
-      >
-        <Charts />
-        <Trending />
-        <PopularArtists />
-        <ForYou />
-      </ScrollView>
+          <Shelves />
+        </ScrollView>
+        <TrackSelectionToolbar selection={selection} />
+      </View>
     </Screen>
   );
 }
@@ -74,12 +96,18 @@ function HomeHeader() {
   );
 }
 
-function Charts() {
-  const genres = useGenres();
-  const [genre, setGenre] = useState<Genre>(ALL_GENRES);
-  const [showAll, setShowAll] = useState(false);
-  const charts = useCharts(genre.id);
+interface ChartsProps {
+  genre: Genre;
+  onGenre: (genre: Genre) => void;
+  showAll: boolean;
+  onShowAll: (showAll: boolean) => void;
+  charts: ReturnType<typeof useCharts>;
+  shown: CatalogTrack[];
+  selection: Selection<CatalogTrack>;
+}
 
+function Charts({ genre, onGenre, showAll, onShowAll, charts, shown, selection }: ChartsProps) {
+  const genres = useGenres();
   const genreList = genres.data ? (genres.data.some((g) => g.id === 0) ? genres.data : [ALL_GENRES, ...genres.data]) : [ALL_GENRES];
   const tracks = charts.data ?? [];
 
@@ -91,20 +119,11 @@ function Charts() {
         keyExtractor={(g) => String(g.id)}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
-        renderItem={({ item }) => (
-          <Chip
-            label={item.name}
-            selected={item.id === genre.id}
-            onPress={() => {
-              setGenre(item);
-              setShowAll(false);
-            }}
-          />
-        )}
+        renderItem={({ item }) => <Chip label={item.name} selected={item.id === genre.id} onPress={() => onGenre(item)} />}
       />
       <SectionTitle title={`Top 50 · ${genre.id === 0 ? 'All genres' : genre.name}`}>
         {tracks.length > CHART_PREVIEW ? (
-          <Touchable accessibilityRole="button" onPress={() => setShowAll(!showAll)} hitSlop={8}>
+          <Touchable accessibilityRole="button" onPress={() => onShowAll(!showAll)} hitSlop={8}>
             <Text style={styles.seeAll}>{showAll ? 'Show less' : 'See all'}</Text>
           </Touchable>
         ) : null}
@@ -118,13 +137,24 @@ function Charts() {
           </Repeat>
         }
       >
-        {(showAll ? tracks : tracks.slice(0, CHART_PREVIEW)).map((track, i) => (
-          <TrackRow key={track.id} track={track} rank={i + 1} />
+        {shown.map((track, i) => (
+          <TrackRow key={track.id} track={track} rank={i + 1} selection={selection} />
         ))}
       </Loadable>
     </View>
   );
 }
+
+// Memoised because every tick while selecting re-renders the screen, and the shelves do not change with it.
+const Shelves = memo(function Shelves() {
+  return (
+    <>
+      <Trending />
+      <PopularArtists />
+      <ForYou />
+    </>
+  );
+});
 
 function Trending() {
   const trending = useTrending();
@@ -204,6 +234,7 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface },
   pillText: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised },
+  body: { flex: 1 },
   content: { paddingBottom: 24 },
   chips: { gap: 8, paddingTop: 8, paddingHorizontal: 20 },
   section: { marginTop: 28 },

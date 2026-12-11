@@ -5,14 +5,17 @@ import { usePlaybackStatus, usePlayer } from '../player/hooks.ts';
 import { next, togglePlay } from '../player/player.ts';
 import { Cover, IconButton, Touchable } from './components.tsx';
 import { Marquee } from './marquee.tsx';
+import { useAnySelecting } from './selection.tsx';
 import { colors, fonts, text } from './theme.ts';
 
 // The bar for the song playing now, shown above the tabs and at the bottom of playlists.
 // Tapping it opens the full player.
 export function MiniPlayer() {
   const { current } = usePlayer();
+  // The selection toolbar takes its place. The song plays on.
+  const selecting = useAnySelecting();
   // The bar is only mounted while a song is loaded, so the native player is not created before then.
-  return current ? <MiniPlayerBar song={current} /> : null;
+  return current && !selecting ? <MiniPlayerBar song={current} /> : null;
 }
 
 function MiniPlayerBar({ song }: { song: LibrarySong }) {

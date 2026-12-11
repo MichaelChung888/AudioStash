@@ -6,6 +6,7 @@ import { addSongsToPlaylist, createPlaylist } from '../db/mutations.ts';
 import { plural } from '../lib/format.ts';
 import { Button, CoverGrid, Field, Sheet, Touchable } from '../ui/components.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { endSelection } from '../ui/selection.tsx';
 import { colors, fonts, text } from '../ui/theme.ts';
 
 // Adds library songs to a playlist. songIds is a comma-separated list.
@@ -18,7 +19,10 @@ export default function ChoosePlaylistSheet() {
 
   async function addTo(playlistId: string, playlistName: string) {
     const added = await addSongsToPlaylist(playlistId, ids);
-    ToastAndroid.show(added === 0 ? `Already in ${playlistName}` : `Added to ${playlistName}`, ToastAndroid.SHORT);
+    const message =
+      added === 0 ? `Already in ${playlistName}` : ids.length === 1 ? `Added to ${playlistName}` : `Added ${plural(added, 'song')} to ${playlistName}`;
+    ToastAndroid.show(message, ToastAndroid.SHORT);
+    endSelection();
     router.back();
   }
 

@@ -17,6 +17,7 @@ import { formatBytes, plural } from '../lib/format.ts';
 import { Button, Cover, Field, IconButton, ProgressBar, Sheet, Touchable } from '../ui/components.tsx';
 import { DownloadOptionsForm, Radio } from '../ui/download-options.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
+import { endSelection } from '../ui/selection.tsx';
 import { colors, fonts, text } from '../ui/theme.ts';
 
 type Target = { kind: 'library' } | { kind: 'playlist'; playlistId: string; name: string } | { kind: 'newPlaylist'; name: string };
@@ -73,6 +74,7 @@ function AddForm({ request }: { request: AddRequest }) {
       }
       putDownload(client, created);
       ToastAndroid.show(online ? 'Download started' : 'Download queued until your PC is online', ToastAndroid.SHORT);
+      endSelection();
       router.back();
     } catch (err) {
       setError(err instanceof UploadError ? err.message : errorMessage(err));

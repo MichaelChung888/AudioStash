@@ -43,7 +43,7 @@ export function findBySourceIds(db: Executor, source: SongSource, sourceIds: rea
 export function findByLowerTitles(db: Executor, lowerTitles: readonly string[]) {
   if (lowerTitles.length === 0) return Promise.resolve([]);
   return db
-    .select({ title: songs.title, artist: songs.artist, albumArtist: songs.albumArtist })
+    .select({ id: songs.id, title: songs.title, artist: songs.artist, albumArtist: songs.albumArtist })
     .from(songs)
     .where(inArray(sql`lower(${songs.title})`, [...lowerTitles]));
 }
@@ -98,15 +98,6 @@ export function findByIsrcs(db: Executor, isrcs: readonly string[]) {
     .select({ id: songs.id, isrc: songs.isrc })
     .from(songs)
     .where(inArray(songs.isrc, [...isrcs]));
-}
-
-export async function isrcsInLibrary(db: Executor, isrcs: readonly string[]): Promise<Set<string>> {
-  if (isrcs.length === 0) return new Set();
-  const rows = await db
-    .selectDistinct({ isrc: songs.isrc })
-    .from(songs)
-    .where(inArray(songs.isrc, [...isrcs]));
-  return new Set(rows.flatMap((r) => (r.isrc ? [r.isrc] : [])));
 }
 
 // Artists ranked by plays, then by how many of their songs are in the library.

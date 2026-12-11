@@ -23,7 +23,7 @@ interface Deps {
   youtube: YoutubeClient | null;
 }
 
-type UnownedTrack = Omit<CatalogTrack, 'inLibrary'>;
+type UnownedTrack = Omit<CatalogTrack, 'inLibrary' | 'songId'>;
 type UnownedArtistPage = Omit<ArtistResponse, 'topTracks'> & { topTracks: UnownedTrack[] };
 
 const MINUTE = 60_000;
@@ -50,15 +50,29 @@ export function createCatalogService({ db, deezer, apple, youtube }: Deps) {
   };
   const nonEmpty = (list: readonly unknown[]) => list.length > 0;
 
+  // Finds the library song each track matches, if any. The phone needs its id to add it to a playlist.
   async function markOwned(tracks: readonly UnownedTrack[]): Promise<CatalogTrack[]> {
-    const isrcs = await songsDb.isrcsInLibrary(
-      db,
-      tracks.flatMap((t) => (t.hint.isrc ? [t.hint.isrc] : [])),
-    );
-    // Chart results carry no ISRC, so tracks are also matched on title and artist.
-    const owned = await songsDb.findByLowerTitles(db, [...new Set(tracks.map((t) => t.title.toLowerCase()))]);
-    const ownedKeys = new Set(owned.flatMap((s) => [libraryKey(s.title, s.artist), ...(s.albumArtist ? [libraryKey(s.title, s.albumArtist)] : [])]));
-    return tracks.map((t) => ({ ...t, inLibrary: (t.hint.isrc !== undefined && isrcs.has(t.hint.isrc)) || ownedKeys.has(libraryKey(t.title, t.artist)) }));
+    // An ISRC names one recording, so a track that has one matches exactly.
+    const isrcs = tracks.flatMap((track) => (track.hint.isrc ? [track.hint.isrc] : []));
+    const songIdByIsrc = new Map<string, string>();
+    for (const song of await songsDb.findByIsrcs(db, isrcs)) {
+      if (song.isrc) songIdByIsrc.set(song.isrc, song.id);
+    }
+
+    // Chart results carry no ISRC, so tracks are also matched on title and artist. A library
+    // song can be found under its album artist as well as its own artist.
+    const titles = [...new Set(tracks.map((track) => track.title.toLowerCase()))];
+    const songIdByTitleAndArtist = new Map<string, string>();
+    for (const song of await songsDb.findByLowerTitles(db, titles)) {
+      songIdByTitleAndArtist.set(libraryKey(song.title, song.artist), song.id);
+      if (song.albumArtist) songIdByTitleAndArtist.set(libraryKey(song.title, song.albumArtist), song.id);
+    }
+
+    return tracks.map((track) => {
+      const byIsrc = track.hint.isrc ? songIdByIsrc.get(track.hint.isrc) : undefined;
+      const songId = byIsrc ?? songIdByTitleAndArtist.get(libraryKey(track.title, track.artist)) ?? null;
+      return { ...track, inLibrary: songId !== null, songId };
+    });
   }
 
   return {
