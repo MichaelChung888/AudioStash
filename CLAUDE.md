@@ -44,6 +44,10 @@ Node 24 runs the `.ts` files directly by removing the types. So:
 - Database migrations in `src/db/database.ts` are append-only.
 - Unit tests cover modules with no React Native imports. Put logic worth testing in such a module.
 
+## Code quality
+
+Follow the rules in @docs/code-quality.md.
+
 ## Writing
 
 - Short, plain sentences. No invented shorthand.

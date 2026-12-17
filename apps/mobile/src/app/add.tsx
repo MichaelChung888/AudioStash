@@ -57,13 +57,10 @@ function AddForm({ request }: { request: AddRequest }) {
     if (!chosen) return;
     setError(null);
     try {
-      let source: DownloadSource;
-      if (request.kind === 'files') {
+      const source = await prepareSource(request, (fraction) => {
         setBusy('Uploading');
-        source = { kind: 'upload', files: await uploadFiles(request.files, setUploadProgress) };
-      } else {
-        source = sourceFor(request);
-      }
+        setUploadProgress(fraction);
+      });
       setBusy('Starting');
       const created = await api.createDownload({ id: downloadId, source, options: chosen, target: toDownloadTarget(target, newPlaylistId) });
       if (request.kind === 'tracks') {
@@ -266,7 +263,7 @@ function toDownloadTarget(target: Target, newPlaylistId: string): DownloadTarget
   return name ? { kind: 'newPlaylist', playlistId: newPlaylistId, name } : { kind: 'newPlaylist', playlistId: newPlaylistId };
 }
 
-function sourceFor(request: Exclude<AddRequest, { kind: 'files' }>): DownloadSource {
+async function prepareSource(request: AddRequest, onUploadProgress: (fraction: number) => void): Promise<DownloadSource> {
   switch (request.kind) {
     case 'tracks':
       return { kind: 'catalog', tracks: request.tracks.map((track) => track.hint) };
@@ -274,6 +271,8 @@ function sourceFor(request: Exclude<AddRequest, { kind: 'files' }>): DownloadSou
       return { kind: 'url', url: request.video.url };
     case 'link':
       return { kind: 'url', url: request.link.url };
+    case 'files':
+      return { kind: 'upload', files: await uploadFiles(request.files, onUploadProgress) };
   }
 }
 

@@ -11,7 +11,7 @@ export type AddRequest =
   | { kind: 'files'; files: DocumentPickerAsset[] };
 
 // Handed over in memory because it does not fit in route params. If Android closes
-// the app while the sheet is open, the sheet reopens empty and closes itself.
+// the app while the add sheet is open, the sheet reopens empty and closes itself.
 let pending: AddRequest | null = null;
 
 export function openAddSheet(request: AddRequest): void {
