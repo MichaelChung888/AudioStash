@@ -1,4 +1,5 @@
 import { ClerkProvider, useAuth } from '@clerk/expo';
+import { resourceCache } from '@clerk/expo/resource-cache';
 import { tokenCache } from '@clerk/expo/token-cache';
 // One import per weight: the packages' main entry pulls in every weight, which adds megabytes to the APK.
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
@@ -44,7 +45,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ClerkProvider publishableKey={config.clerkPublishableKey} tokenCache={tokenCache}>
+      <ClerkProvider publishableKey={config.clerkPublishableKey} tokenCache={tokenCache} __experimental_resourceCache={resourceCache}>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="light" />
           <Navigator />
