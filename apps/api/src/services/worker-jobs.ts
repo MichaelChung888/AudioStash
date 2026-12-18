@@ -37,7 +37,6 @@ interface Deps {
   db: Database;
   storage: Storage;
   notifier: Notifier;
-  relay: { kick(): void };
 }
 
 const PRESIGN_SECONDS = 60 * 60;
@@ -50,7 +49,7 @@ const skip = (reason: string) => ({ status: 'skip' as const, reason });
 // Lock order is always download row, then item row. Locking the download first
 // serialises status changes for its items, so two items finishing at the same
 // moment both see each other when the download's status is recounted.
-export function createWorkerJobService({ db, storage, notifier, relay }: Deps) {
+export function createWorkerJobService({ db, storage, notifier }: Deps) {
   async function lockItemWithDownload(tx: Transaction, itemId: string): Promise<{ item: ItemRow; download: DownloadRow }> {
     const found = await itemsDb.findById(tx, itemId);
     if (!found) throw new NotFoundError('Item not found');
@@ -105,7 +104,6 @@ export function createWorkerJobService({ db, storage, notifier, relay }: Deps) {
         return { ...refreshed, cursor: await recordChanges(tx, changes) };
       });
       if (!result) return;
-      relay.kick();
       publish(result);
     },
 

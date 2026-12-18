@@ -19,7 +19,6 @@ interface Deps {
   db: Database;
   storage: Storage;
   notifier: Notifier;
-  relay: { kick(): void };
 }
 
 interface SourcePlan {
@@ -30,7 +29,7 @@ interface SourcePlan {
   items: ItemPlan[];
 }
 
-export function createDownloadService({ db, storage, notifier, relay }: Deps) {
+export function createDownloadService({ db, storage, notifier }: Deps) {
   async function loadDetail(executor: Database | Transaction, download: DownloadRow): Promise<DownloadDetail> {
     const items = await itemsDb.listByDownload(executor, download.id);
     const counts = await itemsDb.countByDownload(executor, [download.id]);
@@ -75,7 +74,6 @@ export function createDownloadService({ db, storage, notifier, relay }: Deps) {
       });
 
       if (result.created) {
-        relay.kick();
         notifier.downloadChanged(stripItems(result.detail));
         notifier.libraryChanged(result.cursor);
       }
@@ -144,7 +142,6 @@ export function createDownloadService({ db, storage, notifier, relay }: Deps) {
         const reopened = await downloadsDb.update(tx, id, { ...reset, status: 'queued' });
         return loadDetail(tx, (await refreshDownloadStatus(tx, reopened)).download);
       });
-      relay.kick();
       const download = stripItems(detail);
       notifier.downloadChanged(download);
       return download;

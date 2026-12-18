@@ -5,14 +5,13 @@ import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BadRequestError, ConflictError, NotFoundError } from '../lib/errors.ts';
 import { startTestDatabase, type TestDatabase } from '../testing/database.ts';
-import { fakeNotifier, fakeRelay, insertSong, MemoryStorage } from '../testing/fakes.ts';
+import { fakeNotifier, insertSong, MemoryStorage } from '../testing/fakes.ts';
 import { createDownloadService, type DownloadService } from './downloads.ts';
 
 const VIDEO_ID = 'dQw4w9WgXcQ';
 
 let database: TestDatabase;
 let storage: MemoryStorage;
-let relay: ReturnType<typeof fakeRelay>;
 let downloads: DownloadService;
 
 beforeAll(async () => {
@@ -26,8 +25,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await database.reset();
   storage = new MemoryStorage();
-  relay = fakeRelay();
-  downloads = createDownloadService({ db: database.db, storage, notifier: fakeNotifier(), relay });
+  downloads = createDownloadService({ db: database.db, storage, notifier: fakeNotifier() });
 });
 
 const create = (request: Omit<CreateDownloadRequest, 'id'> & { id?: string }) => downloads.create(createDownloadSchema.parse({ id: randomUUID(), ...request }));
@@ -42,7 +40,6 @@ describe('creating downloads', () => {
     expect(detail).toMatchObject({ status: 'queued', sourceUrl: `https://www.youtube.com/watch?v=${VIDEO_ID}`, counts: { total: 1 } });
     expect(detail.items).toEqual([expect.objectContaining({ status: 'queued', position: 0 })]);
     await expect(jobs()).resolves.toEqual([{ job: 'download.item', payload: { downloadId: detail.id, itemId: detail.items[0]?.id } }]);
-    expect(relay.kick).toHaveBeenCalled();
   });
 
   it('returns the first result when the same id is sent again', async () => {

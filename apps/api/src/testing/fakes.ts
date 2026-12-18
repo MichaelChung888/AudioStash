@@ -38,10 +38,6 @@ export function fakeNotifier(): Notifier {
   return { downloadChanged: vi.fn(), itemChanged: vi.fn(), libraryChanged: vi.fn() };
 }
 
-export function fakeRelay() {
-  return { kick: vi.fn() };
-}
-
 // Accepts tokens made by userToken(). Like real session tokens, they keep verifying
 // after their session is revoked.
 export class FakeClerk implements Clerk {

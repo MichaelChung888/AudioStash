@@ -5,7 +5,7 @@ import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BadRequestError, ConflictError } from '../lib/errors.ts';
 import { startTestDatabase, type TestDatabase } from '../testing/database.ts';
-import { fakeNotifier, fakeRelay, insertSong, MemoryStorage } from '../testing/fakes.ts';
+import { fakeNotifier, insertSong, MemoryStorage } from '../testing/fakes.ts';
 import { createDownloadService, type DownloadService } from './downloads.ts';
 import { createWorkerJobService, type WorkerJobService } from './worker-jobs.ts';
 
@@ -27,7 +27,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await database.reset();
   storage = new MemoryStorage();
-  const deps = { db: database.db, storage, notifier: fakeNotifier(), relay: fakeRelay() };
+  const deps = { db: database.db, storage, notifier: fakeNotifier() };
   downloads = createDownloadService(deps);
   worker = createWorkerJobService(deps);
 });

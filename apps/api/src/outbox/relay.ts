@@ -19,15 +19,14 @@ const KEEP_PUBLISHED_MS = 7 * 24 * 60 * 60_000;
 
 // Moves job rows from the outbox table to RabbitMQ.
 //
-// Services write a job in the same transaction as the state it belongs to, then
-// call kick() after commit for low latency. The poll catches anything a kick
-// missed: a crash after commit, or RabbitMQ being down at the time.
+// Services write a job in the same transaction as the state it belongs to. The relay
+// checks the table every second, so a job goes out within about a second of the
+// commit, and anything left by a crash or a RabbitMQ outage goes out once it can.
 //
 // A row is marked published only after the broker confirms it, so a crash in
 // between publishes it again. Consumers handle duplicates.
 export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_000, batchSize = 100 }: Options) {
   let draining: Promise<void> | null = null;
-  let kickedWhileDraining = false;
   const timers: NodeJS.Timeout[] = [];
 
   // Returns true when the batch was full, meaning more rows may be waiting.
@@ -54,15 +53,11 @@ export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_00
     });
   }
 
-  // Keeps publishing while the last batch was full or a kick arrived during it.
+  // Keeps publishing while the last batch was full.
   async function drain(): Promise<void> {
     try {
-      let more = true;
-      while (more) {
-        kickedWhileDraining = false;
-        const batchWasFull = await publishBatch();
-        more = batchWasFull || kickedWhileDraining;
-      }
+      let batchWasFull = true;
+      while (batchWasFull) batchWasFull = await publishBatch();
     } catch (err) {
       logger.error({ err }, 'outbox drain failed');
     } finally {
@@ -70,12 +65,9 @@ export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_00
     }
   }
 
-  function kick(): void {
-    if (draining) {
-      kickedWhileDraining = true;
-      return;
-    }
-    draining = drain();
+  // Skipped while the last drain is still running. The next tick picks up anything it missed.
+  function poll(): void {
+    if (!draining) draining = drain();
   }
 
   async function cleanup(): Promise<void> {
@@ -89,10 +81,10 @@ export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_00
 
   function start(): void {
     timers.push(
-      setInterval(kick, pollIntervalMs),
+      setInterval(poll, pollIntervalMs),
       setInterval(() => void cleanup(), CLEANUP_INTERVAL_MS),
     );
-    kick();
+    poll();
   }
 
   async function stop(): Promise<void> {
@@ -100,7 +92,7 @@ export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_00
     await draining;
   }
 
-  return { start, kick, stop };
+  return { start, stop };
 }
 
 export type OutboxRelay = ReturnType<typeof createOutboxRelay>;
