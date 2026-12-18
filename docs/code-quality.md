@@ -39,3 +39,29 @@ async function prepareSource(request: AddRequest, onUploadProgress: (fraction: n
   }
 }
 ```
+
+## Put a comment next to the code it explains
+
+One comment makes one point. If a comment explains what happens in another function or file, move that part there. Otherwise the reader meets the explanation before the code it is about, or never sees it at all.
+
+Before, in `apps/mobile/src/downloads/add-request.ts`. The second sentence is about the add screen, not this variable:
+
+```ts
+// Handed over in memory because it does not fit in route params. If Android closes
+// the app while the add sheet is open, the sheet reopens empty and closes itself.
+let pending: AddRequest | null = null;
+```
+
+After, each part sits next to its code:
+
+```ts
+// add-request.ts
+// Passed to the add sheet in memory (this variable), because it is too large for route params.
+let pending: AddRequest | null = null;
+
+// add.tsx
+// The request is lost if Android closed the app while the sheet was open.
+useEffect(() => {
+  if (!request) router.back();
+}, [request]);
+```

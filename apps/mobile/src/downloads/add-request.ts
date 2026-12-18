@@ -10,8 +10,7 @@ export type AddRequest =
   | { kind: 'link'; link: ParsedSourceUrl }
   | { kind: 'files'; files: DocumentPickerAsset[] };
 
-// Handed over in memory because it does not fit in route params. If Android closes
-// the app while the add sheet is open, the sheet reopens empty and closes itself.
+// Passed to the add sheet in memory (this variable), because it is too large for route params.
 let pending: AddRequest | null = null;
 
 export function openAddSheet(request: AddRequest): void {

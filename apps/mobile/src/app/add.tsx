@@ -25,6 +25,7 @@ type Target = { kind: 'library' } | { kind: 'playlist'; playlistId: string; name
 export default function AddSheet() {
   const request = getAddRequest();
 
+  // The request is lost if Android closed the app while the sheet was open.
   useEffect(() => {
     if (!request) router.back();
   }, [request]);
