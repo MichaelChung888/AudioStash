@@ -65,3 +65,60 @@ useEffect(() => {
   if (!request) router.back();
 }, [request]);
 ```
+
+## Keep returned objects to a list of names
+
+If a function in an object takes more than one line, declare it as a named function above the object and list it by name. One-line functions can stay inline. Otherwise the object mixes what is exposed with how it works, and the reader has to scroll through bodies to see the shape.
+
+Before, in `apps/api/src/context.ts`:
+
+```ts
+return {
+  logger,
+  services,
+  async start() {
+    if (env.S3_CREATE_BUCKET) await storage.ensureBucket();
+    relay.start();
+    eventBridge = startEventBridge(rabbit, { sse, workerStatus, logger: child('events') });
+  },
+  async close() {
+    sse.closeAll();
+    // ...
+    await closeDb();
+  },
+};
+```
+
+After:
+
+```ts
+async function start() {
+  if (env.S3_CREATE_BUCKET) await storage.ensureBucket();
+  relay.start();
+  eventBridge = startEventBridge(rabbit, { sse, workerStatus, logger: child('events') });
+}
+
+async function close() {
+  sse.closeAll();
+  // ...
+  await closeDb();
+}
+
+return { logger, services, start, close };
+```
+
+## Write the plain form, not the clever one
+
+When two ways of writing something do the same, use the one most readers know. Otherwise the reader stops to decode syntax instead of reading what the code does.
+
+Before, in `apps/api/src/services/downloads.ts`. An array destructuring default, to get the first title or a fallback:
+
+```ts
+const [first = 'Download'] = titles;
+```
+
+After:
+
+```ts
+const first = titles[0] ?? 'Download';
+```

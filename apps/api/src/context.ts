@@ -58,6 +58,14 @@ export function createContext(env: Env, logger: Logger): AppContext {
   const sse = new SseHub();
   const workerStatus = createWorkerStatus({ onChange: ({ online, lastSeenAt }) => sse.broadcast({ type: 'worker.status', online, lastSeenAt }) });
 
+  async function ready() {
+    const database = await db.execute(sql`select 1`).then(
+      () => true,
+      () => false,
+    );
+    return { database, rabbitmq: rabbit.ready };
+  }
+
   const http = { userAgent: `AudioStash/${pkg.version} (personal music library)` };
   const services: Services = {
     auth: createAuthService({
@@ -77,35 +85,28 @@ export function createContext(env: Env, logger: Logger): AppContext {
     workerJobs: createWorkerJobService({ db, storage, notifier, relay }),
     sse,
     status: () => ({ api: { version: pkg.version }, worker: workerStatus.snapshot() }),
-    async ready() {
-      const database = await db.execute(sql`select 1`).then(
-        () => true,
-        () => false,
-      );
-      return { database, rabbitmq: rabbit.ready };
-    },
+    ready,
   };
 
   let eventBridge: ReturnType<typeof startEventBridge> | null = null;
 
-  return {
-    logger,
-    services,
-    async start() {
-      if (env.S3_CREATE_BUCKET) await storage.ensureBucket();
-      relay.start();
-      eventBridge = startEventBridge(rabbit, { sse, workerStatus, logger: child('events') });
-    },
-    // Reverse order of creation: stop taking work, finish what is in flight, then disconnect.
-    async close() {
-      sse.closeAll();
-      workerStatus.stop();
-      await relay.stop();
-      await eventBridge?.close();
-      await jobPublisher.close();
-      await eventPublisher.close();
-      await rabbit.close();
-      await closeDb();
-    },
-  };
+  async function start() {
+    if (env.S3_CREATE_BUCKET) await storage.ensureBucket();
+    relay.start();
+    eventBridge = startEventBridge(rabbit, { sse, workerStatus, logger: child('events') });
+  }
+
+  // Reverse order of creation: stop taking work, finish what is in flight, then disconnect.
+  async function close() {
+    sse.closeAll();
+    workerStatus.stop();
+    await relay.stop();
+    await eventBridge?.close();
+    await jobPublisher.close();
+    await eventPublisher.close();
+    await rabbit.close();
+    await closeDb();
+  }
+
+  return { logger, services, start, close };
 }

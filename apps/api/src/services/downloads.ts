@@ -246,7 +246,7 @@ async function planSource(tx: Transaction, source: DownloadSource): Promise<Sour
 }
 
 function summarize(titles: readonly string[]): string {
-  const [first = 'Download'] = titles;
+  const first = titles[0] ?? 'Download';
   return titles.length > 1 ? `${first} and ${titles.length - 1} more` : first;
 }
 

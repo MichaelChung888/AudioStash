@@ -10,7 +10,7 @@ export const EXCHANGES = {
   jobs: 'audiostash.jobs',
   // Direct: routing key = "<job>.<delay>", e.g. "download.item.2m".
   retry: 'audiostash.retry',
-  // Direct: routing key = job name. Messages that failed every attempt end up here.
+  // Direct: routing key = job name, e.g. "download.item". Messages that failed every attempt end up here.
   dead: 'audiostash.dead',
   // Topic: routing key = event type, e.g. "download.updated".
   events: 'audiostash.events',

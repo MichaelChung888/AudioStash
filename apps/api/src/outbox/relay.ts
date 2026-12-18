@@ -27,7 +27,7 @@ const KEEP_PUBLISHED_MS = 7 * 24 * 60 * 60_000;
 // between publishes it again. Consumers handle duplicates.
 export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_000, batchSize = 100 }: Options) {
   let draining: Promise<void> | null = null;
-  let drainAgain = false;
+  let kickedWhileDraining = false;
   const timers: NodeJS.Timeout[] = [];
 
   // Returns true when the batch was full, meaning more rows may be waiting.
@@ -54,23 +54,28 @@ export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_00
     });
   }
 
+  // Keeps publishing while the last batch was full or a kick arrived during it.
+  async function drain(): Promise<void> {
+    try {
+      let more = true;
+      while (more) {
+        kickedWhileDraining = false;
+        const batchWasFull = await publishBatch();
+        more = batchWasFull || kickedWhileDraining;
+      }
+    } catch (err) {
+      logger.error({ err }, 'outbox drain failed');
+    } finally {
+      draining = null;
+    }
+  }
+
   function kick(): void {
     if (draining) {
-      drainAgain = true;
+      kickedWhileDraining = true;
       return;
     }
-    draining = (async () => {
-      try {
-        do {
-          drainAgain = false;
-          while (await publishBatch());
-        } while (drainAgain);
-      } catch (err) {
-        logger.error({ err }, 'outbox drain failed');
-      } finally {
-        draining = null;
-      }
-    })();
+    draining = drain();
   }
 
   async function cleanup(): Promise<void> {
@@ -82,20 +87,20 @@ export function createOutboxRelay({ db, publisher, logger, pollIntervalMs = 1_00
     }
   }
 
-  return {
-    start() {
-      timers.push(
-        setInterval(kick, pollIntervalMs),
-        setInterval(() => void cleanup(), CLEANUP_INTERVAL_MS),
-      );
-      kick();
-    },
-    kick,
-    async stop() {
-      for (const timer of timers) clearInterval(timer);
-      await draining;
-    },
-  };
+  function start(): void {
+    timers.push(
+      setInterval(kick, pollIntervalMs),
+      setInterval(() => void cleanup(), CLEANUP_INTERVAL_MS),
+    );
+    kick();
+  }
+
+  async function stop(): Promise<void> {
+    for (const timer of timers) clearInterval(timer);
+    await draining;
+  }
+
+  return { start, kick, stop };
 }
 
 export type OutboxRelay = ReturnType<typeof createOutboxRelay>;
