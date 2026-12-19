@@ -52,15 +52,12 @@ export function createCatalogService({ db, deezer, apple, youtube }: Deps) {
 
   // Finds the library song each track matches, if any. The phone needs its id to add it to a playlist.
   async function markOwned(tracks: readonly UnownedTrack[]): Promise<CatalogTrack[]> {
-    // An ISRC names one recording, so a track that has one matches exactly.
     const isrcs = tracks.flatMap((track) => (track.hint.isrc ? [track.hint.isrc] : []));
     const songIdByIsrc = new Map<string, string>();
     for (const song of await songsDb.findByIsrcs(db, isrcs)) {
       if (song.isrc) songIdByIsrc.set(song.isrc, song.id);
     }
 
-    // Chart results carry no ISRC, so tracks are also matched on title and artist. A library
-    // song can be found under its album artist as well as its own artist.
     const titles = [...new Set(tracks.map((track) => track.title.toLowerCase()))];
     const songIdByTitleAndArtist = new Map<string, string>();
     for (const song of await songsDb.findByLowerTitles(db, titles)) {
