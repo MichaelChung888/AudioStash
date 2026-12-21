@@ -74,10 +74,28 @@ export async function openDatabase(): Promise<SQLiteDatabase> {
   return db;
 }
 
-// For code that runs after the root layout has opened the database.
+// For code that runs after the root layout has opened the database. Only for reads
 export function db(): SQLiteDatabase {
   if (!database) throw new Error('The database is not open yet.');
   return database;
+}
+
+let lastWrite: Promise<unknown> = Promise.resolve();
+
+// Every write goes through here, even a single statement, so writes run one at a time.
+// SQLite has only one write lock for the whole database. Writes in parallel race for it,
+// and by default the ones that lose fail at once with "database is locked".
+export function writeTransaction<T>(task: (tx: SQLiteDatabase) => Promise<T>): Promise<T> {
+  const write = lastWrite.then(async () => {
+    let result: T | undefined;
+    await db().withExclusiveTransactionAsync(async (tx) => {
+      await tx.execAsync('PRAGMA busy_timeout = 5000;');
+      result = await task(tx);
+    });
+    return result as T;
+  });
+  lastWrite = write.catch(() => undefined);
+  return write;
 }
 
 async function migrate(db: SQLiteDatabase) {
@@ -94,7 +112,9 @@ async function migrate(db: SQLiteDatabase) {
 // For signing out. The next sign-in pulls the library again. The saved_ tables
 // and the music folder setting stay, so songs already on the phone are not downloaded twice.
 export async function clearLibrary(): Promise<void> {
-  await db().execAsync(`DELETE FROM songs; DELETE FROM playlists; DELETE FROM entries; DELETE FROM outbox; DELETE FROM settings WHERE key = 'cursor';`);
+  await writeTransaction((tx) =>
+    tx.execAsync(`DELETE FROM songs; DELETE FROM playlists; DELETE FROM entries; DELETE FROM outbox; DELETE FROM settings WHERE key = 'cursor';`),
+  );
 }
 
 type Listener = () => void;

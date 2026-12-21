@@ -2,8 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { usePlaylist, useSongs } from '../api/queries.ts';
-import { addSongsToPlaylist } from '../db/mutations.ts';
+import { addSongsToPlaylists } from '../db/mutations.ts';
 import { plural } from '../lib/format.ts';
+import { addedMessage } from '../lib/playlists.ts';
 import { Button, Cover, Field, IconButton, Message, Screen, Touchable } from '../ui/components.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { colors, fonts, text } from '../ui/theme.ts';
@@ -30,8 +31,8 @@ export default function AddSongsScreen() {
   }
 
   async function add() {
-    const added = await addSongsToPlaylist(playlistId, [...selected]);
-    ToastAndroid.show(`Added ${plural(added, 'song')} to ${playlist.data?.playlist?.name ?? 'the playlist'}`, ToastAndroid.SHORT);
+    const results = await addSongsToPlaylists([{ id: playlistId, name: playlist.data?.playlist?.name ?? 'the playlist' }], [...selected]);
+    ToastAndroid.show(addedMessage(selected.size, results), ToastAndroid.SHORT);
     router.back();
   }
 

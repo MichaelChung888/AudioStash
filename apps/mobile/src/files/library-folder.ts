@@ -1,5 +1,5 @@
 import { Directory, Paths } from 'expo-file-system';
-import { db, notifyLibraryChanged } from '../db/database.ts';
+import { notifyLibraryChanged, writeTransaction } from '../db/database.ts';
 import { getSetting, setSetting } from '../db/settings.ts';
 import { folderLabel } from './folder-label.ts';
 
@@ -52,7 +52,7 @@ export async function chooseAppStorage(): Promise<void> {
 // Files in the old folder are left alone. Every song is saved again in the new one.
 async function changeFolder(value: string): Promise<void> {
   if ((await getSetting('libraryFolder')) === value) return;
-  await db().withExclusiveTransactionAsync(async (tx) => {
+  await writeTransaction(async (tx) => {
     await setSetting('libraryFolder', value, tx);
     await tx.execAsync('DELETE FROM saved_songs; DELETE FROM saved_playlists;');
   });

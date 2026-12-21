@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { getNetworkStateAsync, NetworkStateType } from 'expo-network';
 import { api } from '../api/endpoints.ts';
-import { db, notifyLibraryChanged } from '../db/database.ts';
+import { db, notifyLibraryChanged, writeTransaction } from '../db/database.ts';
 import { getMobileDataAllowed } from '../db/settings.ts';
 import { getLibraryRoot } from './library-folder.ts';
 import { planPlaylists, planSongs, type SavedPlaylist, type SavedSong, splitPath, type WantedPlaylist, type WantedSong } from './plan.ts';
@@ -98,7 +98,7 @@ async function mirrorOnce(): Promise<void> {
     if (stopping) return;
     deleteQuietly(file.uri);
     if (file.coverUri) deleteQuietly(file.coverUri);
-    await db().runAsync('DELETE FROM saved_songs WHERE song_id = ?', file.songId);
+    await writeTransaction((tx) => tx.runAsync('DELETE FROM saved_songs WHERE song_id = ?', file.songId));
   }
   if (plan.remove.length > 0) notifyLibraryChanged();
 
@@ -169,16 +169,18 @@ async function saveSong(song: WantedRow, previous: SavedRow | null, audioUrl: st
     const coverUri = coverUrl ? await saveCover(song, coverUrl) : null;
     if (previous?.coverUri && previous.coverUri !== coverUri) deleteQuietly(previous.coverUri);
 
-    await db().runAsync(
-      `INSERT INTO saved_songs (song_id, path, uri, sha256, size_bytes, cover_uri) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (song_id) DO UPDATE SET path = excluded.path, uri = excluded.uri, sha256 = excluded.sha256,
-         size_bytes = excluded.size_bytes, cover_uri = excluded.cover_uri`,
-      song.id,
-      song.path,
-      placed.uri,
-      song.sha256,
-      song.sizeBytes,
-      coverUri,
+    await writeTransaction((tx) =>
+      tx.runAsync(
+        `INSERT INTO saved_songs (song_id, path, uri, sha256, size_bytes, cover_uri) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (song_id) DO UPDATE SET path = excluded.path, uri = excluded.uri, sha256 = excluded.sha256,
+           size_bytes = excluded.size_bytes, cover_uri = excluded.cover_uri`,
+        song.id,
+        song.path,
+        placed.uri,
+        song.sha256,
+        song.sizeBytes,
+        coverUri,
+      ),
     );
   } finally {
     staging.delete();
@@ -205,7 +207,7 @@ async function writePlaylists(folderAt: FolderLookup): Promise<void> {
 
   for (const file of plan.remove) {
     deleteAt(folderAt, file.path);
-    await db().runAsync('DELETE FROM saved_playlists WHERE playlist_id = ?', file.playlistId);
+    await writeTransaction((tx) => tx.runAsync('DELETE FROM saved_playlists WHERE playlist_id = ?', file.playlistId));
   }
 
   const staging = new Directory(Paths.cache, 'saving', 'playlists');
@@ -217,11 +219,13 @@ async function writePlaylists(folderAt: FolderLookup): Promise<void> {
       const temp = new File(staging, name);
       await temp.write(file.content);
       await temp.copy(folderAt(folders), { overwrite: true });
-      await db().runAsync(
-        'INSERT INTO saved_playlists (playlist_id, path, content) VALUES (?, ?, ?) ON CONFLICT (playlist_id) DO UPDATE SET path = excluded.path, content = excluded.content',
-        file.playlistId,
-        file.path,
-        file.content,
+      await writeTransaction((tx) =>
+        tx.runAsync(
+          'INSERT INTO saved_playlists (playlist_id, path, content) VALUES (?, ?, ?) ON CONFLICT (playlist_id) DO UPDATE SET path = excluded.path, content = excluded.content',
+          file.playlistId,
+          file.path,
+          file.content,
+        ),
       );
     }
   } finally {

@@ -125,6 +125,8 @@ const ICONS = {
   reorder: () => <Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   trash: () => <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   retry: () => <Path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5" />,
+  sort: () => <Path d="M4 6h16M7 12h10M10 18h4" />,
+  check: () => <Path d="m5 12.5 4.5 4.5L19 7" />,
 } satisfies Record<string, (color: string) => ReactNode>;
 
 export type IconName = keyof typeof ICONS;

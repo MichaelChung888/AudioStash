@@ -48,6 +48,10 @@ export async function upsertEntry(tx: SQLiteDatabase, entry: PlaylistEntry): Pro
   );
 }
 
+export async function moveEntry(tx: SQLiteDatabase, entryId: string, position: string): Promise<void> {
+  await tx.runAsync('UPDATE entries SET position = ? WHERE id = ?', position, entryId);
+}
+
 export async function deleteEntry(tx: SQLiteDatabase, entryId: string): Promise<void> {
   await tx.runAsync('DELETE FROM entries WHERE id = ?', entryId);
 }

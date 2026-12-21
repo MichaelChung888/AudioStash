@@ -34,7 +34,7 @@ export function formatAgo(iso: string, now = Date.now()): string {
 export function formatCompactDuration(ms: number): string {
   const totalMinutes = Math.round(ms / 60_000);
   if (totalMinutes < 60) return plural(totalMinutes, 'min');
-  if (totalMinutes >= 600) return plural(Math.round(totalMinutes / 60), 'hr');
+  if (totalMinutes >= 600) return `${Math.round(totalMinutes / 60)} hrs`;
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return minutes === 0 ? plural(hours, 'hr') : `${plural(hours, 'hr')} ${plural(minutes, 'min')}`;

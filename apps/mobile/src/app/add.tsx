@@ -156,7 +156,7 @@ function describeRequest(request: AddRequest): { artwork: ReactNode; title: stri
         return { artwork: <Cover uri={first.coverUrl} size={52} />, title: first.title, detail: parts.join(' · ') };
       }
       const artists = [...new Set(request.tracks.map((t) => t.artist))].slice(0, 3).join(', ');
-      return { artwork: <Cover uri={first?.coverUrl} size={52} />, title: plural(request.tracks.length, 'song'), detail: artists };
+      return { artwork: <Cover uri={first?.coverUrl} size={52} />, title: `${request.tracks.length} songs`, detail: artists };
     }
     case 'video': {
       const { video } = request;

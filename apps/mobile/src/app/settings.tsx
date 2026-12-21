@@ -7,7 +7,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../api/client.ts';
 import { api } from '../api/endpoints.ts';
 import { keys, useDefaultDownloadOptions, useLibraryFolder, useLibraryTotals, useMobileDataAllowed, useSessions, useStatus } from '../api/queries.ts';
-import { setSetting } from '../db/settings.ts';
+import { setMobileDataAllowed } from '../db/settings.ts';
 import { runMirror } from '../files/mirror.ts';
 import { formatAgo, formatBytes } from '../lib/format.ts';
 import { signOutOfPhone } from '../session.ts';
@@ -146,7 +146,7 @@ function ThisPhone() {
   const where = folder === undefined ? '' : folder === null ? 'Not chosen' : folder.kind === 'shared' ? folder.label : 'App storage';
 
   async function setMobileData(allowed: boolean) {
-    await setSetting('mobileData', allowed ? 'on' : 'off');
+    await setMobileDataAllowed(allowed);
     await client.invalidateQueries({ queryKey: keys.mobileData });
     // Songs that were waiting for Wi-Fi can start now.
     if (allowed) void runMirror();

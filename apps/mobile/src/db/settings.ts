@@ -1,6 +1,6 @@
 import { type DownloadOptions, downloadOptionsSchema } from '@audiostash/contracts';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { db } from './database.ts';
+import { db, writeTransaction } from './database.ts';
 
 type SettingKey =
   // Sequence number of the last change pulled from the server.
@@ -16,12 +16,12 @@ export async function getSetting(key: SettingKey, executor: SQLiteDatabase = db(
   return row?.value ?? null;
 }
 
-export async function setSetting(key: SettingKey, value: string, executor: SQLiteDatabase = db()): Promise<void> {
-  await executor.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+export async function setSetting(key: SettingKey, value: string, tx: SQLiteDatabase): Promise<void> {
+  await tx.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
 }
 
-export async function deleteSetting(key: SettingKey, executor: SQLiteDatabase = db()): Promise<void> {
-  await executor.runAsync('DELETE FROM settings WHERE key = ?', key);
+export async function deleteSetting(key: SettingKey, tx: SQLiteDatabase): Promise<void> {
+  await tx.runAsync('DELETE FROM settings WHERE key = ?', key);
 }
 
 export async function getDefaultDownloadOptions(): Promise<DownloadOptions> {
@@ -31,9 +31,13 @@ export async function getDefaultDownloadOptions(): Promise<DownloadOptions> {
 }
 
 export async function setDefaultDownloadOptions(options: DownloadOptions): Promise<void> {
-  await setSetting('downloadOptions', JSON.stringify(options));
+  await writeTransaction((tx) => setSetting('downloadOptions', JSON.stringify(options), tx));
 }
 
 export async function getMobileDataAllowed(): Promise<boolean> {
   return (await getSetting('mobileData')) === 'on';
+}
+
+export async function setMobileDataAllowed(allowed: boolean): Promise<void> {
+  await writeTransaction((tx) => setSetting('mobileData', allowed ? 'on' : 'off', tx));
 }

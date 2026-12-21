@@ -122,3 +122,86 @@ After:
 ```ts
 const first = titles[0] ?? 'Download';
 ```
+
+## Write text out when the code already knows the count
+
+Use `plural` only where the count could be 1 or more. In a branch that has already ruled out 1, write the plural word yourself. The same goes for any formatter: if the value is known, write the text. Otherwise the reader has to work out that the helper can only ever give one answer.
+
+Before, in `apps/mobile/src/app/choose-playlist.tsx`. The second branch only runs for 2 or more songs:
+
+```tsx
+<Text style={styles.title}>Add {ids.length === 1 ? 'to playlists' : `${plural(ids.length, 'song')} to playlists`}</Text>;
+```
+
+After:
+
+```tsx
+<Text style={styles.title}>{ids.length === 1 ? 'Add to playlists' : `Add ${ids.length} songs to playlists`}</Text>;
+```
+
+## Give different things names that differ
+
+Name each value for what it holds, and each function for what it does. Don't give a list, a flag and a function near-identical words. Don't make a field mean something else when it is null: add a flag that says so. Otherwise the reader has to keep three similar words apart, and learn a hidden rule.
+
+Before, in `apps/mobile/src/app/choose-playlist.tsx`. `named`, `naming` and `name()` are a list, a flag and a function. `songCount: null` means "new playlist", and `made` is only there to spot new playlists:
+
+```tsx
+const [named, setNamed] = useState<{ id: string; name: string }[]>([]);
+const [naming, setNaming] = useState(false);
+const made = new Set((playlists.data ?? []).map(({ playlist }) => playlist.id));
+const choices: Choice[] = [...named.map(({ id, name }) => ({ id, name, songCount: null, tiles: [] })) /* ... */];
+
+function name(newName: string) {
+  /* ... */
+}
+```
+
+After:
+
+```tsx
+const [newPlaylists, setNewPlaylists] = useState<{ id: string; name: string }[]>([]);
+const [typingName, setTypingName] = useState(false);
+const rows: Row[] = [...newPlaylists.map((playlist) => ({ ...playlist, isNew: true, songCount: 0, tiles: [] })) /* ... */];
+
+function addNewPlaylist(name: string) {
+  /* ... */
+}
+```
+
+## Keep a helper only if it makes the code easier to read
+
+A helper earns its place when its name says exactly what it does, and the caller reads better with it. Check each one: would a reader understand the caller faster with the helper, or with the steps written out? Don't chain helpers that call helpers to save a few repeated lines. If each step is one obvious call, write the steps out in every function. Otherwise the reader jumps through layers to learn what one edit does, and the next change gets patched in as one more layer.
+
+Before, in `apps/mobile/src/db/mutations.ts`. `commit` calls `commitEach`, which calls `editTransaction` and `queueForServer`. Adding songs did not fit `commit`, so `editTransaction` was added beside it:
+
+```ts
+async function commit(type, payload, applyLocally) {
+  await commitEach(type, [payload], (tx) => applyLocally(tx));
+}
+
+async function commitEach(type, payloads, applyLocally) {
+  await editTransaction(async (tx) => {
+    for (const payload of payloads) {
+      await applyLocally(tx, payload);
+      await queueForServer(tx, type, payload);
+    }
+  });
+}
+
+export async function deletePlaylist(playlistId: string) {
+  await commit('playlist.delete', { playlistId }, (tx) => rows.deletePlaylist(tx, playlistId));
+}
+```
+
+After. Each edit shows every step. The one helper left, `addToOutbox`, is named for what it does and saves real repetition:
+
+```ts
+export async function deletePlaylist(playlistId: string) {
+  await writeTransaction(async (tx) => {
+    await rows.deletePlaylist(tx, playlistId);
+    await addToOutbox(tx, 'playlist.delete', { playlistId });
+  });
+  notifyLibraryChanged();
+  void requestSync();
+}
+```

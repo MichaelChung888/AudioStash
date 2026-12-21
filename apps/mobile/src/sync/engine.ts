@@ -1,7 +1,7 @@
 import type { Change, Mutation } from '@audiostash/contracts';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { api } from '../api/endpoints.ts';
-import { db, notifyLibraryChanged } from '../db/database.ts';
+import { db, notifyLibraryChanged, writeTransaction } from '../db/database.ts';
 import { deleteEntry, deletePlaylist, deleteSong, upsertEntry, upsertPlaylist, upsertSong } from '../db/rows.ts';
 import { deleteSetting, getSetting, setSetting } from '../db/settings.ts';
 
@@ -54,7 +54,7 @@ async function pushOutbox(): Promise<void> {
     if (!last) return;
 
     const { results } = await api.push(rows.map((row) => JSON.parse(row.mutation) as Mutation));
-    await db().withExclusiveTransactionAsync(async (tx) => {
+    await writeTransaction(async (tx) => {
       await tx.runAsync('DELETE FROM outbox WHERE seq <= ?', last.seq);
       // A rejected edit, e.g. adding to a playlist another phone deleted, is already
       // applied here. Pulling everything again replaces it with the server's state.
@@ -71,7 +71,7 @@ async function pullChanges(): Promise<void> {
   for (;;) {
     const page = await api.pull(cursor);
     const replaceAll = resync && firstPage;
-    await db().withExclusiveTransactionAsync(async (tx) => {
+    await writeTransaction(async (tx) => {
       if (replaceAll) await tx.execAsync('DELETE FROM songs; DELETE FROM playlists; DELETE FROM entries;');
       await applyChanges(tx, page.changes);
       await setSetting('cursor', String(page.cursor), tx);
