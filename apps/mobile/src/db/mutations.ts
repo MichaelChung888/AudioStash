@@ -7,7 +7,7 @@ import { requestSync } from '../sync/engine.ts';
 import { notifyLibraryChanged, writeTransaction } from './database.ts';
 import * as rows from './rows.ts';
 
-// Every edit changes the local tables and adds a row to the outbox in one transaction. 
+// Every edit changes the local tables and adds a row to the outbox in one transaction.
 // Then it refreshes the screens and starts a sync, which sends the outbox; see sync/engine.ts.
 
 type PayloadOf<T extends MutationType> = Extract<Mutation, { type: T }>['payload'];

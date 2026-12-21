@@ -1,22 +1,11 @@
 import { useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  BackHandler,
-  Easing,
-  type StyleProp,
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  Vibration,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { Animated, BackHandler, Easing, type StyleProp, StyleSheet, Text, ToastAndroid, Vibration, View, type ViewStyle } from 'react-native';
 import { formatCompactDuration } from '../lib/format.ts';
 import { pickSelected, toggled } from '../lib/selection.ts';
 import { IconButton, Touchable } from './components.tsx';
 import { Icon, type IconName } from './Icon.tsx';
+import { motionMs, useAnimatedSwitch } from './motion.ts';
 import { colors, fonts, text } from './theme.ts';
 
 // Multi-select on song lists. A long-press ticks a song and starts it. Tapping rows ticks
@@ -136,34 +125,6 @@ function always(): boolean {
   return true;
 }
 
-// How long the header, toolbar and rows take to change over.
-const CHANGE_MS = 200;
-
-// Phones set to remove animations change over at once.
-let reduceMotion = false;
-void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-  reduceMotion = enabled;
-});
-AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
-  reduceMotion = enabled;
-});
-
-// Goes from 0 to 1 as selecting starts, and back as it ends. Only opacity and transforms can
-// use the native driver, which runs without waiting on JavaScript. Anything else, such as a
-// width, needs native set to false.
-export function useSelectingProgress(selecting: boolean, native = true): Animated.Value {
-  const progress = useRef(new Animated.Value(selecting ? 1 : 0)).current;
-  useEffect(() => {
-    Animated.timing(progress, {
-      toValue: selecting ? 1 : 0,
-      duration: reduceMotion ? 0 : CHANGE_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: native,
-    }).start();
-  }, [selecting, native, progress]);
-  return progress;
-}
-
 // The value from the last render where live was true. Lets the header and toolbar keep
 // their words while they fade out, instead of showing "0 selected".
 function useHeld<T>(value: T, live: boolean): T {
@@ -179,7 +140,7 @@ const fadeOut = (progress: Animated.Value) => ({ opacity: progress.interpolate({
 // only the header, so it covers the header exactly and nothing below it moves.
 export function SelectionHeader<T>({ selection, durationMs }: { selection: Selection<T>; durationMs: number }) {
   const { active } = selection;
-  const progress = useSelectingProgress(active);
+  const progress = useAnimatedSwitch(active);
   const shown = useHeld({ count: selection.selected.length, durationMs, allSelected: selection.allSelected }, active);
   return (
     <Animated.View
@@ -221,7 +182,7 @@ export interface ToolbarAction {
 // The buttons stay put while songs are ticked: one that does not apply is dimmed, not removed.
 // Place it last inside a view that fills the space below the header.
 export function SelectionToolbar({ visible, main, extras = [] }: { visible: boolean; main: ToolbarAction; extras?: readonly ToolbarAction[] }) {
-  const progress = useSelectingProgress(visible);
+  const progress = useAnimatedSwitch(visible);
   const shown = useHeld({ main, extras }, visible);
   return (
     <Animated.View
@@ -302,7 +263,7 @@ export function SelectLead({
 // row along. Width cannot use the native driver. The negative margin cancels the row's gap
 // while the column is closed.
 export function GrowingLead({ selecting, width, gap, children }: { selecting: boolean; width: number; gap: number; children: ReactNode }) {
-  const progress = useSelectingProgress(selecting, false);
+  const progress = useAnimatedSwitch(selecting, false);
   return (
     <Animated.View
       style={[
@@ -321,7 +282,7 @@ export function GrowingLead({ selecting, width, gap, children }: { selecting: bo
 
 // Parts of a screen that cannot be used while selecting, such as a search field, dim and stop taking taps.
 export function DimWhileSelecting({ selecting, style, children }: { selecting: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const progress = useSelectingProgress(selecting);
+  const progress = useAnimatedSwitch(selecting);
   return (
     <Animated.View
       importantForAccessibility={selecting ? 'no-hide-descendants' : 'auto'}
@@ -334,7 +295,7 @@ export function DimWhileSelecting({ selecting, style, children }: { selecting: b
 
 // The ticked rows' background. A view of its own, so it can fade on the native driver.
 export function TickTint({ ticked }: { ticked: boolean }) {
-  const progress = useSelectingProgress(ticked);
+  const progress = useAnimatedSwitch(ticked);
   return <Animated.View style={[styles.tint, fadeIn(progress)]} />;
 }
 
@@ -343,9 +304,9 @@ export function SelectBox({ selected }: { selected: boolean }) {
   const scale = useRef(new Animated.Value(1)).current;
   const wasSelected = useRef(selected);
   useEffect(() => {
-    if (selected && !wasSelected.current && !reduceMotion) {
+    if (selected && !wasSelected.current) {
       scale.setValue(0.85);
-      Animated.timing(scale, { toValue: 1, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      Animated.timing(scale, { toValue: 1, duration: motionMs(120), easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     }
     wasSelected.current = selected;
   }, [selected, scale]);

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Pressable,
   type PressableProps,
@@ -224,19 +225,33 @@ export function Field({ onClear, ...props }: FieldProps) {
   );
 }
 
+interface SheetProps {
+  children: ReactNode;
+  onClose: () => void;
+  // From 0 (gone) to 1 (open). The panel slides up while the backdrop fades in. Without it the sheet
+  // shows as it is, for a route whose screen animation does the work.
+  progress?: Animated.Value;
+}
+
 // A panel that slides over the screen from the bottom. Tapping above it closes it.
-export function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export function Sheet({ children, onClose, progress }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const slide = progress ? { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [SHEET_SLIDE, 0] }) }] } : null;
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.sheetScreen}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.sheetBackdrop} />
-      <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, progress ? { opacity: progress } : null]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.sheetBackdrop} />
+      </Animated.View>
+      <Animated.View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }, slide]}>
         <View style={styles.sheetHandle} />
         {children}
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
+
+// Far enough to start below the screen's edge for a sheet of a few rows.
+const SHEET_SLIDE = 600;
 
 export function Header({ title, children }: { title: string; children?: ReactNode }) {
   return (

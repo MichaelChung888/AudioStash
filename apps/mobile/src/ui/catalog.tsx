@@ -13,17 +13,8 @@ import { togglePreview } from '../player/player.ts';
 import { Button, Cover, DownloadButton, InLibraryMark, ProgressBar, Touchable } from './components.tsx';
 import { Icon } from './Icon.tsx';
 import { Marquee } from './marquee.tsx';
-import {
-  GrowingLead,
-  SelectBox,
-  type Selection,
-  SelectionHeader,
-  SelectionToolbar,
-  SelectLead,
-  TickTint,
-  useSelectingProgress,
-  useSelection,
-} from './selection.tsx';
+import { useAnimatedSwitch } from './motion.ts';
+import { GrowingLead, SelectBox, type Selection, SelectionHeader, SelectionToolbar, SelectLead, TickTint, useSelection } from './selection.tsx';
 import { colors, fonts, TOUCH, text } from './theme.ts';
 
 // Rows and cards for songs and artists from charts and search, which may not be in the library yet.
@@ -48,7 +39,7 @@ export function TrackRow({ track, rank, showAlbum = false, showDuration = false,
   const selecting = selection?.active ?? false;
   const selectable = selection?.canSelect(track) ?? false;
   const ticked = selecting && selectable && (selection?.isSelected(track) ?? false);
-  const progress = useSelectingProgress(selecting);
+  const progress = useAnimatedSwitch(selecting);
   const lead = selectable ? (
     <SelectBox selected={ticked} />
   ) : downloading ? (
