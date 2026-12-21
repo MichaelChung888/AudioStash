@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, BackHandler, Easing, type StyleProp, StyleSheet, Text, ToastAndroid, Vibration, View, type ViewStyle } from 'react-native';
 import { formatCompactDuration } from '../lib/format.ts';
-import { pickSelected, toggled } from '../lib/selection.ts';
+import { pickSelected, toggled, toggledGroup } from '../lib/selection.ts';
 import { IconButton, Touchable } from './components.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { motionMs, useAnimatedSwitch } from './motion.ts';
@@ -52,6 +52,9 @@ export interface Selection<T> {
   // For a long-press: starts selecting, or ticks one more song.
   start: (item: T) => void;
   toggleAll: () => void;
+  // Ticks every item of a group, such as an artist's songs, or unticks them if all are ticked.
+  // Also starts selecting.
+  toggleGroup: (items: readonly T[]) => void;
   clear: () => void;
   // Opens a sheet over the screen. The ticks stay meanwhile, so closing the sheet without finishing keeps them.
   openSheet: (open: () => void) => void;
@@ -113,6 +116,10 @@ export function useSelection<T>(items: readonly T[], keyOf: (item: T) => string,
       setIds(new Set([keyOf(item)]));
     },
     toggleAll: () => setIds(allSelected ? NONE : new Set(selectable.map(keyOf))),
+    toggleGroup: (group) => {
+      if (!active) Vibration.vibrate(VIBRATE_MS);
+      setIds((current) => toggledGroup(current, group.filter(canSelect).map(keyOf)));
+    },
     clear: () => setIds(NONE),
     openSheet: (open) => {
       sheetOpen.current = true;

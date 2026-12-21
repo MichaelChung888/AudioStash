@@ -115,15 +115,17 @@ export function Highlighted({ value, query, style }: { value: string; query: str
   );
 }
 
-interface SortSheetProps<T extends string> {
+interface SortSheetProps<T extends string, G extends string> {
   visible: boolean;
   options: readonly SortOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  // A row of choices above the orders, such as grouping songs by artist. Picking one keeps the sheet open.
+  group?: { options: readonly SortOption<G>[]; value: G; onChange: (value: G) => void };
   onClose: () => void;
 }
 
-export function SortSheet<T extends string>({ visible, options, value, onChange, onClose }: SortSheetProps<T>) {
+export function SortSheet<T extends string, G extends string>({ visible, options, value, onChange, group, onClose }: SortSheetProps<T, G>) {
   // Stays on screen until it has slid away.
   const [mounted, setMounted] = useState(visible);
   const progress = useRef(new Animated.Value(0)).current;
@@ -148,8 +150,31 @@ export function SortSheet<T extends string>({ visible, options, value, onChange,
   return (
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <Sheet onClose={onClose} progress={progress}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Sort by
+        {group ? (
+          <>
+            <Text accessibilityRole="header" style={styles.heading}>
+              Group
+            </Text>
+            <View accessibilityRole="radiogroup" style={styles.segments}>
+              {group.options.map((option) => {
+                const checked = option.value === group.value;
+                return (
+                  <Touchable
+                    key={option.value}
+                    role="radio"
+                    accessibilityState={{ checked }}
+                    onPress={() => group.onChange(option.value)}
+                    style={[styles.segment, checked ? styles.segmentOn : null]}
+                  >
+                    <Text style={[styles.segmentText, checked ? { color: colors.accent } : null]}>{option.label}</Text>
+                  </Touchable>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+        <Text accessibilityRole="header" style={group ? styles.heading : styles.title}>
+          {group ? 'Sort' : 'Sort by'}
         </Text>
         <View accessibilityRole="radiogroup">
           {options.map((option) => {
@@ -198,6 +223,11 @@ const styles = StyleSheet.create({
   sortLabel: { fontFamily: fonts.semibold, fontSize: 13 },
   match: { color: colors.text, backgroundColor: MATCH_TINT },
   title: { fontFamily: fonts.headingSemibold, fontSize: 18, color: colors.text },
+  heading: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.4, color: colors.textFaint },
+  segments: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: colors.background },
+  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  segmentOn: { backgroundColor: colors.accentTint },
+  segmentText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSecondary },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 52 },
   optionText: { flex: 1 },
 });

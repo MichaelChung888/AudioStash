@@ -4,7 +4,9 @@ import { router } from 'expo-router';
 import { Alert, Animated, StyleSheet, Text, View } from 'react-native';
 import type { LibrarySong } from '../db/library.ts';
 import { deleteSongs, removeEntries } from '../db/mutations.ts';
+import type { GroupPlace } from '../lib/song-list.ts';
 import { Cover, IconButton, Touchable } from './components.tsx';
+import { GUIDE_LEFT } from './group-header.tsx';
 import { Highlighted } from './list-tools.tsx';
 import { Marquee } from './marquee.tsx';
 import { MenuButton } from './menu.tsx';
@@ -18,6 +20,10 @@ interface SongRowProps {
   // Null in All songs.
   entry: PlaylistEntry | null;
   number: number;
+  place: GroupPlace;
+  // How far the song's group is open. Null when the list is not grouped.
+  unfold: Animated.Value | null;
+  cover: 'large' | 'small' | 'none';
   current: boolean;
   playlist: Playlist | null;
   reordering: boolean;
@@ -37,6 +43,9 @@ export function SongRow({
   song,
   entry,
   number,
+  place,
+  unfold,
+  cover,
   current,
   playlist,
   reordering,
@@ -65,58 +74,81 @@ export function SongRow({
     { label: 'Delete from library', icon: 'trash' as const, onPress: confirmDeleteSong, danger: true, dividerBefore: true },
   ];
 
+  // In a group, the row grows from nothing as the group opens, and its content fades in.
   return (
-    <View style={styles.row}>
-      <TickTint ticked={ticked} />
-      <Touchable
-        accessibilityRole={selecting ? 'checkbox' : 'button'}
-        accessibilityState={selecting ? { checked: ticked } : undefined}
-        accessibilityLabel={
-          selecting
-            ? `${song.title} by ${song.artist}`
-            : saved
-              ? `Play ${song.title} by ${song.artist}`
-              : `${song.title} by ${song.artist}, not on this phone yet`
-        }
-        onPress={reordering || (!saved && !selecting) ? undefined : onPress}
-        onLongPress={onLongPress}
-        style={[styles.rowMain, !saved && !selecting ? styles.unsaved : null]}
-      >
-        <SelectLead
-          progress={progress}
-          idle={current ? <PlayingBars /> : <Text style={text.numeric}>{number}</Text>}
-          selecting={<SelectBox selected={ticked} />}
-          style={styles.number}
-        />
-        <Cover uri={song.coverUri} color={song.coverColor} size={40} radius={5} />
-        <View style={styles.rowText}>
-          {highlight ? (
-            <Highlighted value={song.title} query={highlight} style={[text.title, current ? { color: colors.accent } : null]} />
-          ) : (
-            <Marquee text={song.title} active={current} style={[text.title, current ? { color: colors.accent } : null]} />
+    <Animated.View
+      style={
+        unfold
+          ? {
+              overflow: 'hidden',
+              height: unfold.interpolate({ inputRange: [0, 1], outputRange: [0, ROW_IN_GROUP] }),
+              opacity: unfold.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+            }
+          : null
+      }
+    >
+      <View style={styles.row}>
+        <TickTint ticked={ticked} />
+        {place === 'none' ? null : <View style={[styles.guide, place === 'last' ? styles.guideEnd : null]} />}
+        <Touchable
+          accessibilityRole={selecting ? 'checkbox' : 'button'}
+          accessibilityState={selecting ? { checked: ticked } : undefined}
+          accessibilityLabel={
+            selecting
+              ? `${song.title} by ${song.artist}`
+              : saved
+                ? `Play ${song.title} by ${song.artist}`
+                : `${song.title} by ${song.artist}, not on this phone yet`
+          }
+          onPress={reordering || (!saved && !selecting) ? undefined : onPress}
+          onLongPress={onLongPress}
+          style={[styles.rowMain, place === 'none' ? null : styles.rowInGroup, !saved && !selecting ? styles.unsaved : null]}
+        >
+          <SelectLead
+            progress={progress}
+            idle={current ? <PlayingBars /> : <Text style={text.numeric}>{number}</Text>}
+            selecting={<SelectBox selected={ticked} />}
+            style={styles.number}
+          />
+          {cover === 'none' ? null : (
+            <Cover uri={song.coverUri} color={song.coverColor} size={cover === 'small' ? 32 : 40} radius={cover === 'small' ? 4 : 5} />
           )}
-          <Highlighted value={saved ? song.artist : `${song.artist} · Not on this phone yet`} query={highlight} style={text.secondary} />
-        </View>
-        {reordering ? null : <Text style={text.numeric}>{formatDuration(song.durationMs)}</Text>}
-      </Touchable>
-      {reordering ? (
-        <>
-          <IconButton icon="up" label={`Move ${song.title} up`} disabled={isFirst} onPress={() => onMove(-1)} color={colors.textSecondary} />
-          <IconButton icon="down" label={`Move ${song.title} down`} disabled={isLast} onPress={() => onMove(1)} color={colors.textSecondary} />
-        </>
-      ) : (
-        // Fades but keeps its room while selecting, so the row does not shift.
-        <Animated.View style={{ pointerEvents: selecting ? 'none' : 'auto', opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
-          <MenuButton label={`More for ${song.title}`} items={items} />
-        </Animated.View>
-      )}
-    </View>
+          <View style={styles.rowText}>
+            {highlight ? (
+              <Highlighted value={song.title} query={highlight} style={[text.title, current ? { color: colors.accent } : null]} />
+            ) : (
+              <Marquee text={song.title} active={current} style={[text.title, current ? { color: colors.accent } : null]} />
+            )}
+            <Highlighted value={saved ? song.artist : `${song.artist} · Not on this phone yet`} query={highlight} style={text.secondary} />
+          </View>
+          {reordering ? null : <Text style={text.numeric}>{formatDuration(song.durationMs)}</Text>}
+        </Touchable>
+        {reordering ? (
+          <>
+            <IconButton icon="up" label={`Move ${song.title} up`} disabled={isFirst} onPress={() => onMove(-1)} color={colors.textSecondary} />
+            <IconButton icon="down" label={`Move ${song.title} down`} disabled={isLast} onPress={() => onMove(1)} color={colors.textSecondary} />
+          </>
+        ) : (
+          // Fades but keeps its room while selecting, so the row does not shift.
+          <Animated.View style={{ pointerEvents: selecting ? 'none' : 'auto', opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+            <MenuButton label={`More for ${song.title}`} items={items} />
+          </Animated.View>
+        )}
+      </View>
+    </Animated.View>
   );
 }
+
+const ROW_IN_GROUP = 52;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingLeft: 20, paddingRight: 4 },
+  // Indented past the guide line, and a little shorter than loose songs.
+  rowInGroup: { height: ROW_IN_GROUP, paddingLeft: 44 },
+  // A line down the left of an open group's songs, from its header's arrow. It stops short under the last song.
+  guide: { position: 'absolute', left: GUIDE_LEFT, top: 0, bottom: 0, width: 2, borderRadius: 1, backgroundColor: colors.border },
+  guideEnd: { bottom: 10 },
   unsaved: { opacity: 0.4 },
   number: { width: 24, height: 24 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },

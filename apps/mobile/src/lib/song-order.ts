@@ -3,6 +3,8 @@
 export const SONG_SORTS = ['order', 'added', 'title', 'artist', 'album', 'plays', 'played'] as const;
 export type SongSort = (typeof SONG_SORTS)[number];
 
+export type SongGroup = 'none' | 'artist' | 'album';
+
 interface SortableSong {
   title: string;
   artist: string;
@@ -25,6 +27,41 @@ export interface SortableRow {
 export function sortRows<T extends SortableRow>(rows: readonly T[], sort: SongSort): T[] {
   if (sort === 'order') return [...rows];
   return [...rows].sort(COMPARE[sort]);
+}
+
+export interface RowGroup<T> {
+  key: string;
+  title: string;
+  // The album's artist, for album groups.
+  detail: string | null;
+  rows: T[];
+}
+
+// Splits rows into one group per artist or album. Each group keeps its rows in the order given,
+// so the sort applies inside it. Groups are in name order, and songs with no album come last.
+export function groupRows<T extends SortableRow>(rows: readonly T[], by: Exclude<SongGroup, 'none'>): RowGroup<T>[] {
+  const groups = new Map<string, RowGroup<T>>();
+  for (const row of rows) {
+    const { song } = row;
+    const artist = song.albumArtist ?? song.artist;
+    const key = by === 'artist' ? song.artist : `${song.album ?? ''}\n${song.album ? artist : ''}`;
+    let group = groups.get(key);
+    if (!group) {
+      group =
+        by === 'artist'
+          ? { key, title: song.artist, detail: null, rows: [] }
+          : { key, title: song.album ?? 'No album', detail: song.album ? artist : null, rows: [] };
+      groups.set(key, group);
+    }
+    group.rows.push(row);
+  }
+  return [...groups.values()].sort((a, b) => {
+    if (by === 'album') {
+      const noAlbum = Number(a.detail === null) - Number(b.detail === null);
+      if (noAlbum !== 0) return noAlbum;
+    }
+    return words(a.title, b.title) || words(a.detail ?? '', b.detail ?? '');
+  });
 }
 
 // Keeps rows whose title, artist or album contains every word of the query, ignoring case and accents.

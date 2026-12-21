@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchParts, type SortableRow, searchRows, sortRows } from './song-order.ts';
+import { groupRows, matchParts, type SortableRow, searchRows, sortRows } from './song-order.ts';
 
 function row(title: string, more: Partial<SortableRow['song']> = {}, addedAt?: string): SortableRow {
   return {
@@ -92,5 +92,29 @@ describe('matchParts', () => {
 
   it('marks overlapping and repeated matches', () => {
     expect(matchParts('aaa', 'aa')).toEqual([{ text: 'aaa', match: true }]);
+  });
+});
+
+describe('groupRows', () => {
+  it('groups by artist in name order and keeps the order inside each group', () => {
+    const rows = [row('b1', { artist: 'Beta' }), row('a1', { artist: 'alpha' }), row('b2', { artist: 'Beta' })];
+    const groups = groupRows(rows, 'artist');
+    expect(groups.map((group) => group.title)).toEqual(['alpha', 'Beta']);
+    expect(titles(groups[1]?.rows ?? [])).toEqual(['b1', 'b2']);
+  });
+
+  it('keeps albums of the same name by different artists apart, and puts songs with no album last', () => {
+    const rows = [row('loose', { album: null }), row('x', { album: 'Greatest Hits', artist: 'Zed' }), row('y', { album: 'Greatest Hits', artist: 'Amy' })];
+    const groups = groupRows(rows, 'album');
+    expect(groups.map((group) => [group.title, group.detail])).toEqual([
+      ['Greatest Hits', 'Amy'],
+      ['Greatest Hits', 'Zed'],
+      ['No album', null],
+    ]);
+  });
+
+  it('uses the album artist, so a featured artist does not split an album', () => {
+    const rows = [row('one', { album: 'Duets', artist: 'Amy', albumArtist: 'Amy' }), row('two', { album: 'Duets', artist: 'Amy & Bo', albumArtist: 'Amy' })];
+    expect(groupRows(rows, 'album').map((group) => group.rows.length)).toEqual([2]);
   });
 });

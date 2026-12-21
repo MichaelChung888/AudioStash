@@ -205,3 +205,77 @@ export async function deletePlaylist(playlistId: string) {
   void requestSync();
 }
 ```
+
+## Comment only what the code cannot say, and say it plainly
+
+Before writing a comment, check that the names don't already say it. If they do, write none. When a comment is needed, write it for someone opening the file for the first time: name the thing it is about, say what happens in plain words, then why. Don't lean on "it", "the field" or "measured first" when the reader can't tell what they point to. Otherwise the reader stops to decode a comment that tells them nothing, and learns to skip comments, including the one that mattered.
+
+Before, in `apps/mobile/src/lib/selection.ts`. Next to `toggled`, the name already says what it does:
+
+```ts
+// Ticks a whole group, or unticks it if every one is already ticked.
+export function toggledGroup(ids: ReadonlySet<string>, groupIds: readonly string[]): ReadonlySet<string> {
+```
+
+After:
+
+```ts
+export function toggledGroup(ids: ReadonlySet<string>, groupIds: readonly string[]): ReadonlySet<string> {
+```
+
+Before, in `apps/mobile/src/app/playlist/[id].tsx`. It doesn't say what "it" is, what is measured, or why that matters:
+
+```tsx
+<>
+  {/* Its height shrinks to nothing while search opens, so the songs rise under the field.
+      It is measured first: until then it keeps its own height. */}
+  <Animated.View style={collapsing}>{summary}</Animated.View>
+</>;
+```
+
+After:
+
+```tsx
+<>
+  {/* Shrinks to 0 high as search opens, so the songs move up under the search field.
+      It has no set height until the summary is measured. Otherwise it would start at 0 and hide the summary. */}
+  <Animated.View style={collapsing}>{summary}</Animated.View>
+</>;
+```
+
+## Keep each feature's code in its own block, and pull big ones into a hook
+
+In a component, group the lines for one feature together and put a blank line between features. When a feature brings its own state, handlers and workaround comments, move it into a hook in `apps/mobile/src/hooks/`. The component then reads as a list of features, and the comments sit inside the hook, next to the code they explain. Keep it small: a few lines that share state with the rest of the screen stay in the screen. Otherwise two features run together, and the reader has to sort out which line belongs to which.
+
+Before, in `apps/mobile/src/app/playlist/[id].tsx`. The name in the top bar and the stuck group header, run together:
+
+```ts
+// Once the summary has scrolled away, the top bar shows the name and a play button.
+const [scrolledPast, setScrolledPast] = useState(false);
+const showTitle = scrolledPast && query === null && !reordering;
+const titleProgress = useAnimatedSwitch(showTitle);
+const scrollOffset = useRef(0);
+// The group of the song at the top of the list, once its own header has scrolled away. A copy of
+// that header is drawn over the list, so you always see which group you are in. The list's own
+// sticky headers would do this, but on Android they crash when grouping changes the rows.
+const [stuckKey, setStuckKey] = useState<string | null>(null);
+const stuckGroup = groups?.find((each) => each.key === stuckKey) ?? null;
+// FlatList refuses a new function after the first render, so this one stays the same.
+const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+  // The list's items are ListItems, but the type of its callback does not say so.
+  const top = viewableItems[0]?.item as ListItem<Row> | undefined;
+  setStuckKey(top?.kind === 'song' ? top.groupKey : null);
+}).current;
+```
+
+After. The top bar's few lines stay as their own block. The stuck header, with its comments, moves into `hooks/use-stuck-group.ts`:
+
+```ts
+// Once the summary has scrolled away, the top bar shows the name and a play button.
+const [scrolledPast, setScrolledPast] = useState(false);
+const showTitle = scrolledPast && query === null && !reordering;
+const titleProgress = useAnimatedSwitch(showTitle);
+const scrollOffset = useRef(0);
+
+const stuck = useStuckGroup(groups);
+```

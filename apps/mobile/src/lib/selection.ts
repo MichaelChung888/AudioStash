@@ -11,3 +11,10 @@ export function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<strin
   if (!next.delete(id)) next.add(id);
   return next;
 }
+
+export function toggledGroup(ids: ReadonlySet<string>, groupIds: readonly string[]): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (groupIds.every((id) => ids.has(id))) for (const id of groupIds) next.delete(id);
+  else for (const id of groupIds) next.add(id);
+  return next;
+}

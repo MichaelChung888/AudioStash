@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickSelected, toggled } from './selection.ts';
+import { pickSelected, toggled, toggledGroup } from './selection.ts';
 
 interface Item {
   id: string;
@@ -31,5 +31,15 @@ describe('toggled', () => {
     const ids = new Set(['a']);
     toggled(ids, 'a');
     expect([...ids]).toEqual(['a']);
+  });
+});
+
+describe('toggledGroup', () => {
+  it('ticks the rest of a group that is partly ticked', () => {
+    expect([...toggledGroup(new Set(['a', 'x']), ['a', 'b'])].sort()).toEqual(['a', 'b', 'x']);
+  });
+
+  it('unticks a group that is all ticked, and leaves other ticks', () => {
+    expect([...toggledGroup(new Set(['a', 'b', 'x']), ['a', 'b'])]).toEqual(['x']);
   });
 });
