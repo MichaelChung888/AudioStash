@@ -79,7 +79,7 @@ export default function DownloadsScreen() {
               <Text accessibilityRole="header" style={text.groupTitle}>
                 Finished
               </Text>
-              <Touchable accessibilityRole="button" accessibilityLabel="Clear finished downloads" onPress={clearFinished} hitSlop={10}>
+              <Touchable accessibilityRole="button" accessibilityLabel="Clear finished downloads" onPress={clearFinished} hitSlop={10} dimOnPress>
                 <Text style={styles.clear}>Clear</Text>
               </Touchable>
             </View>
@@ -222,27 +222,32 @@ function FinishedRow({ download }: { download: Download }) {
     void client.invalidateQueries({ queryKey: ['downloads'] });
   }
 
-  return (
-    <View style={styles.finished}>
-      <Touchable disabled={!playlistId} onPress={() => playlistId && router.push(`/playlist/${playlistId}`)} style={styles.finishedMain}>
-        <IconTile icon={SOURCE_ICONS[download.sourceKind]} color={colors.textMuted} size={44} />
-        <View style={styles.grow}>
-          <Text numberOfLines={1} style={text.title}>
-            {download.title}
+  const content = (
+    <>
+      <IconTile icon={SOURCE_ICONS[download.sourceKind]} color={colors.textMuted} size={44} />
+      <View style={styles.grow}>
+        <Text numberOfLines={1} style={text.title}>
+          {download.title}
+        </Text>
+        <Text numberOfLines={1} style={text.secondary}>
+          {summary.saved}
+          {summary.failed ? <Text style={{ color: colors.danger }}> · {summary.failed}</Text> : null}
+        </Text>
+        {download.error ? (
+          <Text numberOfLines={2} style={[text.small, { color: colors.danger }]}>
+            {download.error}
           </Text>
-          <Text numberOfLines={1} style={text.secondary}>
-            {summary.saved}
-            {summary.failed ? <Text style={{ color: colors.danger }}> · {summary.failed}</Text> : null}
-          </Text>
-          {download.error ? (
-            <Text numberOfLines={2} style={[text.small, { color: colors.danger }]}>
-              {download.error}
-            </Text>
-          ) : null}
-        </View>
-      </Touchable>
+        ) : null}
+      </View>
       {failed > 0 && download.status !== 'cancelled' ? <Button label={`Retry ${failed}`} variant="outline" onPress={retry} /> : null}
-    </View>
+    </>
+  );
+  // The whole row opens the playlist, so it lights up edge to edge. Retry takes its own taps.
+  if (!playlistId) return <View style={styles.finished}>{content}</View>;
+  return (
+    <Touchable accessibilityRole="button" onPress={() => router.push(`/playlist/${playlistId}`)} style={styles.finished}>
+      {content}
+    </Touchable>
   );
 }
 
@@ -264,7 +269,7 @@ async function act(failure: string, action: Promise<unknown>): Promise<void> {
 
 const styles = StyleSheet.create({
   content: { gap: 24, paddingHorizontal: 20, paddingBottom: 24 },
-  card: { borderRadius: 14, backgroundColor: colors.surface },
+  card: { borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surface },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   titleLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
@@ -280,5 +285,4 @@ const styles = StyleSheet.create({
   openHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   finished: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
-  finishedMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

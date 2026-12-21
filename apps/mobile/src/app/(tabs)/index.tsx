@@ -123,7 +123,7 @@ function Charts({ genre, onGenre, showAll, onShowAll, charts, shown, selection }
       />
       <SectionTitle title={`Top 50 · ${genre.id === 0 ? 'All genres' : genre.name}`}>
         {tracks.length > CHART_PREVIEW ? (
-          <Touchable accessibilityRole="button" onPress={() => onShowAll(!showAll)} hitSlop={8}>
+          <Touchable accessibilityRole="button" onPress={() => onShowAll(!showAll)} hitSlop={8} dimOnPress>
             <Text style={styles.seeAll}>{showAll ? 'Show less' : 'See all'}</Text>
           </Touchable>
         ) : null}

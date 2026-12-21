@@ -178,6 +178,7 @@ export function ArtistCard({ artist }: { artist: CatalogArtist }) {
       accessibilityRole="button"
       accessibilityLabel={artist.name}
       onPress={() => router.push(`/catalog/artist/${artist.deezerId}`)}
+      dimOnPress
       style={styles.artistCard}
     >
       <Cover uri={artist.pictureUrl} size={104} radius={52} />

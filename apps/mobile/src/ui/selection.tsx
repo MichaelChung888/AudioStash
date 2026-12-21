@@ -166,7 +166,7 @@ export function SelectionHeader<T>({ selection, durationMs }: { selection: Selec
         </Text>
         {shown.durationMs > 0 ? <Text style={text.small}>{formatCompactDuration(shown.durationMs)}</Text> : null}
       </View>
-      <Touchable accessibilityRole="button" onPress={selection.toggleAll} hitSlop={8}>
+      <Touchable accessibilityRole="button" onPress={selection.toggleAll} hitSlop={8} dimOnPress>
         <Text style={styles.all}>{shown.allSelected ? 'Select none' : 'Select all'}</Text>
       </Touchable>
     </Animated.View>

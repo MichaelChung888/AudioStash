@@ -235,7 +235,7 @@ function TargetPicker({ target, nameFromSource, onChange, onDone, maxHeight }: T
 function TargetChoice({ label, selected, onPress, children }: { label: string; selected: boolean; onPress: () => void; children?: ReactNode }) {
   return (
     <View style={[styles.choice, styles.targetChoice, { borderColor: selected ? colors.accent : colors.divider }]}>
-      <Touchable role="radio" accessibilityState={{ checked: selected }} onPress={onPress} style={styles.targetRow}>
+      <Touchable role="radio" accessibilityState={{ checked: selected }} onPress={onPress} dimOnPress style={styles.targetRow}>
         <Radio selected={selected} />
         <Text numberOfLines={1} style={[text.title, styles.grow]}>
           {label}

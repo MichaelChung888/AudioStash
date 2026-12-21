@@ -59,7 +59,7 @@ function ArtistPage({ page, shown, showAll, onShowAll, selection }: ArtistPagePr
           <SectionTitle title="Popular">
             <View style={styles.titleActions}>
               {topTracks.length > PREVIEW ? (
-                <Touchable accessibilityRole="button" onPress={() => onShowAll(!showAll)} hitSlop={8}>
+                <Touchable accessibilityRole="button" onPress={() => onShowAll(!showAll)} hitSlop={8} dimOnPress>
                   <Text style={styles.seeAll}>{showAll ? 'Show less' : 'See all'}</Text>
                 </Touchable>
               ) : null}

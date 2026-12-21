@@ -314,7 +314,7 @@ function SongList({ source, playlist, rows, loading }: SongListProps) {
         <View style={styles.topBar}>
           <IconButton icon="back" label={query !== null ? 'Close search' : 'Back'} onPress={() => (query !== null ? closeSearch() : router.back())} />
           {reordering ? (
-            <Touchable accessibilityRole="button" onPress={() => setReordering(false)} hitSlop={10} style={styles.done}>
+            <Touchable accessibilityRole="button" onPress={() => setReordering(false)} hitSlop={10} dimOnPress style={styles.done}>
               <Text style={styles.doneText}>Done</Text>
             </Touchable>
           ) : (

@@ -107,6 +107,7 @@ function Devices() {
               accessibilityLabel={`Sign out ${session.device ?? 'device'}`}
               onPress={() => confirmRevoke(session)}
               hitSlop={10}
+              dimOnPress
             >
               <Text style={styles.danger}>Sign out</Text>
             </Touchable>
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   group: { gap: 8 },
-  card: { borderRadius: 14, backgroundColor: colors.surface },
+  card: { borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surface },
   cardMessage: { padding: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 14 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },

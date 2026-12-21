@@ -1,7 +1,7 @@
 import type { Playlist, PlaylistEntry } from '@audiostash/contracts';
 import { formatDuration } from '@audiostash/core';
 import { router } from 'expo-router';
-import { Alert, Animated, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, PixelRatio, StyleSheet, Text, View } from 'react-native';
 import type { LibrarySong } from '../db/library.ts';
 import { deleteSongs, removeEntries } from '../db/mutations.ts';
 import type { GroupPlace } from '../lib/song-list.ts';
@@ -87,23 +87,24 @@ export function SongRow({
           : null
       }
     >
-      <View style={styles.row}>
+      {/* The whole row is the button, so it lights up edge to edge. The buttons at its end take their own taps. */}
+      <Touchable
+        accessibilityRole={selecting ? 'checkbox' : 'button'}
+        accessibilityState={selecting ? { checked: ticked } : undefined}
+        accessibilityLabel={
+          selecting
+            ? `${song.title} by ${song.artist}`
+            : saved
+              ? `Play ${song.title} by ${song.artist}`
+              : `${song.title} by ${song.artist}, not on this phone yet`
+        }
+        onPress={reordering || (!saved && !selecting) ? undefined : onPress}
+        onLongPress={onLongPress}
+        style={styles.row}
+      >
         <TickTint ticked={ticked} />
         {place === 'none' ? null : <View style={[styles.guide, place === 'last' ? styles.guideEnd : null]} />}
-        <Touchable
-          accessibilityRole={selecting ? 'checkbox' : 'button'}
-          accessibilityState={selecting ? { checked: ticked } : undefined}
-          accessibilityLabel={
-            selecting
-              ? `${song.title} by ${song.artist}`
-              : saved
-                ? `Play ${song.title} by ${song.artist}`
-                : `${song.title} by ${song.artist}, not on this phone yet`
-          }
-          onPress={reordering || (!saved && !selecting) ? undefined : onPress}
-          onLongPress={onLongPress}
-          style={[styles.rowMain, place === 'none' ? null : styles.rowInGroup, !saved && !selecting ? styles.unsaved : null]}
-        >
+        <View style={[styles.rowMain, place === 'none' ? null : styles.rowInGroup, !saved && !selecting ? styles.unsaved : null]}>
           <SelectLead
             progress={progress}
             idle={current ? <PlayingBars /> : <Text style={text.numeric}>{number}</Text>}
@@ -122,7 +123,7 @@ export function SongRow({
             <Highlighted value={saved ? song.artist : `${song.artist} · Not on this phone yet`} query={highlight} style={text.secondary} />
           </View>
           {reordering ? null : <Text style={text.numeric}>{formatDuration(song.durationMs)}</Text>}
-        </Touchable>
+        </View>
         {reordering ? (
           <>
             <IconButton icon="up" label={`Move ${song.title} up`} disabled={isFirst} onPress={() => onMove(-1)} color={colors.textSecondary} />
@@ -134,12 +135,13 @@ export function SongRow({
             <MenuButton label={`More for ${song.title}`} items={items} />
           </Animated.View>
         )}
-      </View>
+      </Touchable>
     </Animated.View>
   );
 }
 
-const ROW_IN_GROUP = 52;
+// Rounded to whole pixels. Otherwise rows can end on half a pixel, which leaves a thin gap between ticked rows.
+const ROW_IN_GROUP = PixelRatio.roundToNearestPixel(52);
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },

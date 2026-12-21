@@ -57,7 +57,8 @@ export function ExpandingSearch({ value, onChangeText, onOpen, onClose, placehol
               accessibilityRole="button"
               accessibilityLabel={value ? 'Clear search' : 'Close search'}
               onPress={() => (value ? onChangeText('') : onClose())}
-              hitSlop={10}
+              hitSlop={6}
+              round={CLOSE_SIZE}
               style={styles.searchClose}
             >
               <Icon name="close" size={16} color={colors.textMuted} />
@@ -83,7 +84,7 @@ export function SortRow({ label, sorted, detail, onPress }: SortRowProps) {
   const color = sorted ? colors.accent : colors.textSecondary;
   return (
     <View style={styles.sortRow}>
-      <Touchable accessibilityRole="button" accessibilityLabel={`Sort, now ${label}`} onPress={onPress} hitSlop={10} style={styles.sortButton}>
+      <Touchable accessibilityRole="button" accessibilityLabel={`Sort, now ${label}`} onPress={onPress} hitSlop={10} dimOnPress style={styles.sortButton}>
         <Icon name="sort" size={16} color={color} />
         <Text style={[styles.sortLabel, { color }]}>{label}</Text>
         <Icon name="down" size={14} color={color} />
@@ -207,6 +208,8 @@ const OPEN_MS = 260;
 const CLEAR_SURFACE = 'rgba(21, 23, 26, 0)';
 // Slimmer than a touch target, which the icon still is across.
 const FIELD_HEIGHT = 40;
+// The clear button, a circle that fits inside the field.
+const CLOSE_SIZE = 32;
 // The accent at low opacity, behind the letters that match a search.
 const MATCH_TINT = 'rgba(245, 184, 61, 0.3)';
 
@@ -217,7 +220,7 @@ const styles = StyleSheet.create({
   searchIcon: { width: TOUCH, height: FIELD_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   searchText: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   searchInput: { flex: 1, minWidth: 0, height: FIELD_HEIGHT, padding: 0, fontFamily: fonts.regular, fontSize: 15, color: colors.text },
-  searchClose: { paddingHorizontal: 14 },
+  searchClose: { width: CLOSE_SIZE, height: CLOSE_SIZE, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 40, paddingHorizontal: 20 },
   sortButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sortLabel: { fontFamily: fonts.semibold, fontSize: 13 },
@@ -228,6 +231,7 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   segmentOn: { backgroundColor: colors.accentTint },
   segmentText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSecondary },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 52 },
+  // Reaches the sheet's edges, so it lights up edge to edge when pressed.
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, marginHorizontal: -20, paddingHorizontal: 20 },
   optionText: { flex: 1 },
 });

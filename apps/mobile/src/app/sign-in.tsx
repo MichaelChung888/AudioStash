@@ -140,7 +140,7 @@ export default function SignInScreen() {
               onSubmitEditing={signInWithPassword}
             />
             <Button label="Sign in" onPress={signInWithPassword} busy={fetchStatus === 'fetching'} disabled={busy || !email.includes('@') || !password} />
-            <Touchable accessibilityRole="button" onPress={sendResetCode} disabled={busy} style={styles.link}>
+            <Touchable accessibilityRole="button" onPress={sendResetCode} disabled={busy} dimOnPress style={styles.link}>
               <Text style={styles.linkText}>Forgot password?</Text>
             </Touchable>
 

@@ -208,7 +208,7 @@ export async function deletePlaylist(playlistId: string) {
 
 ## Comment only what the code cannot say, and say it plainly
 
-Before writing a comment, check that the names don't already say it. If they do, write none. When a comment is needed, write it for someone opening the file for the first time: name the thing it is about, say what happens in plain words, then why. Don't lean on "it", "the field" or "measured first" when the reader can't tell what they point to. Otherwise the reader stops to decode a comment that tells them nothing, and learns to skip comments, including the one that mattered.
+Before writing a comment, check that the names don't already say it. If they do, write none. Don't comment styles: comments are for behaviour and logic, and how something looks can be seen on screen. When a comment is needed, write it for someone opening the file for the first time: name the thing it is about, say what happens in plain words, then why. Don't lean on "it", "the field" or "measured first" when the reader can't tell what they point to. Otherwise the reader stops to decode a comment that tells them nothing, and learns to skip comments, including the one that mattered.
 
 Before, in `apps/mobile/src/lib/selection.ts`. Next to `toggled`, the name already says what it does:
 
@@ -221,6 +221,19 @@ After:
 
 ```ts
 export function toggledGroup(ids: ReadonlySet<string>, groupIds: readonly string[]): ReadonlySet<string> {
+```
+
+Before, in `apps/mobile/src/app/choose-playlist.tsx`. A comment on a style:
+
+```ts
+// Rows reach the sheet's edges, so they light up edge to edge when pressed.
+list: { maxHeight: 420, marginHorizontal: -20 },
+```
+
+After:
+
+```ts
+list: { maxHeight: 420, marginHorizontal: -20 },
 ```
 
 Before, in `apps/mobile/src/app/playlist/[id].tsx`. It doesn't say what "it" is, what is measured, or why that matters:

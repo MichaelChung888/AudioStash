@@ -150,8 +150,8 @@ const CONFIRM = 32;
 
 const styles = StyleSheet.create({
   title: { fontFamily: fonts.headingSemibold, fontSize: 18, color: colors.text },
-  list: { maxHeight: 420 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, paddingRight: 4 },
+  list: { maxHeight: 420, marginHorizontal: -20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, paddingLeft: 20, paddingRight: 24 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   newTile: { width: 44, height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised },
   nameInput: {

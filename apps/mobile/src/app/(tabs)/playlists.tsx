@@ -121,24 +121,23 @@ function PlaylistRow({ summary, download, onRename, onDelete }: PlaylistRowProps
     : `${plural(songCount, 'song')} · ${formatTotalDuration(durationMs)}`;
 
   return (
-    <View style={styles.rowWrap}>
-      <Touchable accessibilityRole="button" onPress={() => router.push(`/playlist/${playlist.id}`)} style={[styles.row, styles.grow]}>
-        <CoverGrid tiles={tiles} size={56} />
-        <View style={styles.rowText}>
-          <Text numberOfLines={1} style={styles.name}>
-            {playlist.name}
-          </Text>
-          <Text numberOfLines={1} style={[text.secondary, download ? { color: colors.accent } : null]}>
-            {stats}
-          </Text>
-          {playlist.sourceUrl ? (
-            <View style={styles.source}>
-              <Icon name="link" size={12} color={colors.textFaint} />
-              <Text style={text.numeric}>{sourceName({ sourceKind: 'url', sourceUrl: playlist.sourceUrl })}</Text>
-            </View>
-          ) : null}
-        </View>
-      </Touchable>
+    // The whole row is the button, so it lights up edge to edge. The menu takes its own taps.
+    <Touchable accessibilityRole="button" onPress={() => router.push(`/playlist/${playlist.id}`)} style={[styles.row, styles.withMenu]}>
+      <CoverGrid tiles={tiles} size={56} />
+      <View style={styles.rowText}>
+        <Text numberOfLines={1} style={styles.name}>
+          {playlist.name}
+        </Text>
+        <Text numberOfLines={1} style={[text.secondary, download ? { color: colors.accent } : null]}>
+          {stats}
+        </Text>
+        {playlist.sourceUrl ? (
+          <View style={styles.source}>
+            <Icon name="link" size={12} color={colors.textFaint} />
+            <Text style={text.numeric}>{sourceName({ sourceKind: 'url', sourceUrl: playlist.sourceUrl })}</Text>
+          </View>
+        ) : null}
+      </View>
       <MenuButton
         label={`More for ${playlist.name}`}
         items={[
@@ -146,7 +145,7 @@ function PlaylistRow({ summary, download, onRename, onDelete }: PlaylistRowProps
           { label: 'Delete playlist', icon: 'trash', onPress: onDelete, danger: true, dividerBefore: true },
         ]}
       />
-    </View>
+    </Touchable>
   );
 }
 
@@ -179,9 +178,8 @@ function Footer() {
 
 const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12 },
-  rowWrap: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, height: 72, paddingHorizontal: 20 },
-  grow: { flex: 1, paddingRight: 0 },
+  withMenu: { paddingRight: 8 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
   allTile: { width: 56, height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },

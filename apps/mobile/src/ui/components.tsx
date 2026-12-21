@@ -22,14 +22,32 @@ type TouchableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   // The width of a round button. Its ripple is then a circle that size instead of a rectangle.
   round?: number;
+  // For a word or two of text with no box around it, such as "See all": it dims when pressed.
+  // Otherwise the ripple draws a tight rectangle around the words.
+  dimOnPress?: boolean;
 };
 
 // Drawn over the children, so the ripple also shows on covers and filled buttons.
 const RIPPLE = { color: 'rgba(255, 255, 255, 0.14)', foreground: true };
 
-export function Touchable({ style, round, ...props }: TouchableProps) {
-  const ripple = round ? { ...RIPPLE, borderless: true, radius: round / 2 } : RIPPLE;
-  return <Pressable android_ripple={ripple} {...props} style={[style, props.disabled && styles.disabled]} />;
+// How something pressed looks. A full-width row gets a ripple across all of it, a round button a
+// round ripple. A shape with rounded corners dims instead, because Android draws the ripple as a
+// rectangle that ignores the corners.
+export function Touchable({ style, round, dimOnPress, ...props }: TouchableProps) {
+  const dims = dimOnPress || (!round && hasRoundedCorners(style));
+  const ripple = dims ? undefined : round ? { ...RIPPLE, borderless: true, radius: round / 2 } : RIPPLE;
+  return (
+    <Pressable
+      android_ripple={ripple}
+      {...props}
+      style={({ pressed }) => [style, dims && pressed ? styles.pressed : null, props.disabled && styles.disabled]}
+    />
+  );
+}
+
+function hasRoundedCorners(style: StyleProp<ViewStyle>): boolean {
+  const { borderRadius } = StyleSheet.flatten(style) ?? {};
+  return typeof borderRadius === 'number' && borderRadius > 0;
 }
 
 interface IconButtonProps {
@@ -291,6 +309,7 @@ export function Message({ title, detail, action }: { title: string; detail?: str
 
 const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
+  pressed: { opacity: 0.7 },
   iconButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   circle: { backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   downloadRing: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
